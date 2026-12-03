@@ -1,4 +1,3 @@
-version: "3.8"
 services:
   postgres:
     image: postgres:16
@@ -6,11 +5,32 @@ services:
     environment:
       POSTGRES_DB: eln_db
       POSTGRES_USER: eln_user
-      POSTGRES_PASSWORD: eln_password
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
     ports:
-      - "5434:5432"
+      - "5434:5432"          # accès depuis IntelliJ ; à retirer en production
     volumes:
       - eln_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U eln_user -d eln_db"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  app:
+    build: .
+    container_name: eln_backend
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      DB_URL: jdbc:postgresql://postgres:5432/eln_db
+      DB_USER: eln_user
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+    ports:
+      - "8081:8081"
+    restart: unless-stopped
 
 volumes:
   eln_pgdata:
