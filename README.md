@@ -1,49 +1,166 @@
-# ELN Backend — Démarrage rapide
+# ELN Backend — Cahier de laboratoire électronique
+
+API REST (Spring Boot 4, Java 25, PostgreSQL) pour gérer des échantillons, leurs étapes de procédé
+et leurs résultats de caractérisation, avec authentification JWT et droits par rôle.
+
+Le modèle de données est décrit dans [MODELE_DONNEES.md](MODELE_DONNEES.md).
+
+## Sommaire
+
+1. [Prérequis](#prérequis)
+2. [Configuration](#configuration)
+3. [Démarrage avec Docker Compose](#démarrage-avec-docker-compose)
+4. [Démarrage en développement (IntelliJ / Maven)](#démarrage-en-développement-intellij--maven)
+5. [Créer un compte ADMIN](#créer-un-compte-admin)
+6. [Tester avec curl](#tester-avec-curl)
+7. [Endpoints, rôles et droits](#endpoints-rôles-et-droits)
+8. [Tests Postman](#tests-postman)
+9. [Tests automatisés et couverture](#tests-automatisés-et-couverture)
+10. [Intégration continue](#intégration-continue)
+11. [Dépannage](#dépannage)
+12. [Production](#production)
+13. [Ce qui est fait](#ce-qui-est-fait)
+14. [Prochaines étapes](#prochaines-étapes)
 
 ## Prérequis
-- Java 21
-- Maven (le wrapper `mvnw`/`mvnw.cmd` fourni dans le projet fonctionne sans installation Maven séparée)
-- Docker (pour PostgreSQL)
-## Lancer la base de données
+
+- Java 25
+- Maven : le wrapper `mvnw` / `mvnw.cmd` fourni dans le projet suffit
+- Docker (PostgreSQL, tests d'intégration avec Testcontainers, déploiement)
+
+## Configuration
+
+L'application lit ses secrets dans des variables d'environnement. **Aucun secret n'est versionné.**
+
+| Variable | Obligatoire | Description |
+|---|---|---|
+| `DB_PASSWORD` | oui | Mot de passe PostgreSQL de l'utilisateur `eln_user` |
+| `JWT_SECRET` | oui | Clé de signature des tokens, **32 caractères minimum** |
+| `DB_URL` | non | URL JDBC. Défaut : `jdbc:postgresql://127.0.0.1:5434/eln_db` |
+| `DB_USER` | non | Utilisateur de la base. Défaut : `eln_user` |
+| `SPRING_PROFILES_ACTIVE` | non | `prod` dans Docker Compose |
+
+### Fichier `.env` (Docker Compose)
+
+Copier le modèle, puis renseigner les vraies valeurs :
 
 ```bash
-docker compose up -d
+cp .env.example .env
 ```
 
-Identifiants par défaut (voir `docker-compose.yml` et `application.properties`) :
-- Base : `eln_db`
-- Utilisateur : `eln_user`
-- Mot de passe : `eln_password`
-- Port hôte : `5434`
+```
+DB_PASSWORD=un-mot-de-passe-solide
+JWT_SECRET=une-longue-chaine-aleatoire-de-48-caracteres-minimum
+```
 
-Vérifiez que `spring.datasource.url` dans `application.properties` pointe bien vers
-`jdbc:postgresql://127.0.0.1:5434/eln_db`.
+Le fichier `.env` est ignoré par Git. Ne jamais le commiter. Il est lu par Docker Compose,
+**pas par IntelliJ** (voir la section développement).
 
-## Lancer l'application
+Pour générer une clé JWT :
 
 ```bash
+openssl rand -base64 48
+```
+
+PowerShell :
+
+```powershell
+[Convert]::ToBase64String((1..48 | ForEach-Object { Get-Random -Maximum 256 }) -as [byte[]])
+```
+
+## Démarrage avec Docker Compose
+
+```bash
+docker compose up --build -d
+docker compose logs -f app
+```
+
+Attendre la ligne `Started ElnBackendApplication` (10 à 20 secondes). L'API répond sur
+`http://localhost:8081`.
+
+Vérification rapide : cette requête doit renvoyer `401` (aucun token fourni).
+
+```bash
+curl -i http://localhost:8081/api/echantillons/mine
+```
+
+Services démarrés :
+
+| Service | Conteneur | Port hôte |
+|---|---|---|
+| API Spring Boot | `eln_backend` | `8081` |
+| PostgreSQL 16 | `eln_postgres` | `5434` (vers 5432 dans le conteneur) |
+
+Commandes utiles :
+
+```bash
+docker compose ps -a          # état des conteneurs
+docker compose down           # arrêter (données conservées)
+docker compose down -v        # arrêter ET effacer la base
+```
+
+> **Important** : si le volume PostgreSQL existe déjà avec un autre mot de passe, la connexion échoue
+> (`password authentication failed`). PostgreSQL ne change jamais le mot de passe d'un volume existant.
+> Après tout changement de `DB_PASSWORD`, faire `docker compose down -v`.
+
+## Démarrage en développement (IntelliJ / Maven)
+
+Lancer uniquement la base dans Docker (le fichier `.env` doit exister, voir plus haut) :
+
+```bash
+docker compose up -d postgres
+```
+
+Définir ensuite les variables d'environnement pour l'application :
+
+- **IntelliJ** : Run → Edit Configurations → Environment variables :
+  `DB_PASSWORD=...;JWT_SECRET=...` (mêmes valeurs que dans `.env`)
+- **Ligne de commande** (Linux/macOS) :
+
+```bash
+export DB_PASSWORD='votre-mot-de-passe'
+export JWT_SECRET='votre-cle-secrete-longue-et-aleatoire'
 ./mvnw spring-boot:run
 ```
 
-Sous Windows : `mvnw.cmd spring-boot:run`
+- **PowerShell** :
 
-L'API démarre sur `http://localhost:8081` (modifiable via `server.port` dans
-`application.properties`).
-
-## Variable d'environnement obligatoire (sécurité)
-### La clé secrète JWT ne doit plus être en dur dans le code.
-
-### Définissez la variable d'environnement `JWT_SECRET` (minimum 32 caractères) :
-
-* IntelliJ : Run → Edit Configurations → Environment variables →
-  `JWT_SECRET=votre-cle-secrete-longue-et-aleatoire`
-* Ligne de commande :
-```bash
-  export JWT_SECRET=votre-cle-secrete-longue-et-aleatoire
-  ./mvnw spring-boot:run
+```powershell
+$env:DB_PASSWORD = "votre-mot-de-passe"
+$env:JWT_SECRET = "votre-cle-secrete-longue-et-aleatoire"
+.\mvnw.cmd spring-boot:run
 ```
 
-## Tester rapidement (avec curl)
+L'API démarre sur `http://localhost:8081` et se connecte à la base sur `127.0.0.1:5434`.
+
+> Ne pas lancer en même temps le conteneur `app` et l'application depuis l'IDE : les deux utiliseraient
+> le port 8081.
+
+## Créer un compte ADMIN
+
+L'inscription crée toujours un `TECHNICIEN` : le rôle demandé par le client est ignoré. Seul un `ADMIN`
+peut changer le rôle d'un utilisateur. Le **premier** ADMIN doit donc être promu directement en base :
+
+1. Créer le compte via `POST /api/auth/register` (voir ci-dessous).
+2. Le promouvoir :
+
+```bash
+docker compose exec postgres psql -U eln_user -d eln_db -c \
+  "UPDATE utilisateurs SET role='ADMIN' WHERE email='admin@labo.fr';"
+```
+
+Un `down -v` efface la base : il faut alors refaire ces deux étapes.
+
+Ensuite, cet ADMIN peut promouvoir les autres utilisateurs :
+
+```
+PATCH /api/admin/utilisateurs/{id}/role     {"role": "CHERCHEUR"}     → 204
+```
+
+## Tester avec curl
+
+Les exemples utilisent la syntaxe Bash (Linux, macOS, Git Bash). Sous PowerShell ou `cmd`, utiliser
+Postman (voir plus bas).
 
 ### 1. Créer un compte
 
@@ -53,9 +170,9 @@ curl -X POST http://localhost:8081/api/auth/register \
   -d '{"email":"moi@labo.fr","motDePasse":"motdepasse123","nom":"Mohamed"}'
 ```
 
-La réponse contient un `token` JWT.
-Le rôle est forcé à `TECHNICIEN` à l'inscription. Seul un `ADMIN` peut ensuite changer le rôle d'un utilisateur.
-### 2. Se connecter (si vous avez déjà un compte)
+La réponse (`201`) contient un `token` JWT, valable 24 h, et le rôle `TECHNICIEN`.
+
+### 2. Se connecter
 
 ```bash
 curl -X POST http://localhost:8081/api/auth/login \
@@ -63,7 +180,7 @@ curl -X POST http://localhost:8081/api/auth/login \
   -d '{"email":"moi@labo.fr","motDePasse":"motdepasse123"}'
 ```
 
-### 3. Créer un échantillon (avec le token)
+### 3. Créer un échantillon
 
 ```bash
 TOKEN="collez_le_token_ici"
@@ -92,60 +209,164 @@ curl -X POST http://localhost:8081/api/echantillons/1/resultats \
   -d '{"type":"EPAISSEUR","dateMesure":"2026-09-19T14:00:00","valeur":250.5,"unite":"nm"}'
 ```
 
-### 6. Consulter mes échantillons
+### 6. Consulter ses échantillons
 
 ```bash
 curl http://localhost:8081/api/echantillons/mine -H "Authorization: Bearer $TOKEN"
 ```
 
-### 7. Consulter le détail complet d'un échantillon
+### 7. Consulter le détail d'un échantillon
 
 ```bash
 curl http://localhost:8081/api/echantillons/1 -H "Authorization: Bearer $TOKEN"
 ```
 
-## Rôles et droits
-|   Rôle           | Droits                                               |
-|------------------|------------------------------------------------------|
-|TECHNICIEN        | Crée et consulte uniquement ses propres échantillons |
-|CHERCHEUR / ADMIN | Voit tous les échantillons + peut supprimer          |
+## Endpoints, rôles et droits
 
-Le contrôle d'accès est appliqué à la fois au niveau HTTP (`SecurityConfig`) et métier (`EchantillonService`).
+| Méthode | Chemin | Accès |
+|---|---|---|
+| POST | `/api/auth/register` | Public |
+| POST | `/api/auth/login` | Public |
+| POST | `/api/echantillons` | Authentifié |
+| GET | `/api/echantillons/mine` | Authentifié (ses propres échantillons) |
+| GET | `/api/echantillons/{id}` | Propriétaire, CHERCHEUR ou ADMIN |
+| POST | `/api/echantillons/{id}/etapes` | Propriétaire, CHERCHEUR ou ADMIN |
+| POST | `/api/echantillons/{id}/resultats` | Propriétaire, CHERCHEUR ou ADMIN |
+| GET | `/api/echantillons` | CHERCHEUR ou ADMIN |
+| DELETE | `/api/echantillons/{id}` | ADMIN uniquement |
+| PATCH | `/api/admin/utilisateurs/{id}/role` | ADMIN uniquement |
 
-## Dépannage rapide
+| Rôle | Droits |
+|---|---|
+| `TECHNICIEN` | Crée et consulte uniquement ses propres échantillons, y ajoute étapes et résultats |
+| `CHERCHEUR` | Consulte tous les échantillons et peut y ajouter des étapes et des résultats. Ne peut pas supprimer |
+| `ADMIN` | Tous les droits, dont la suppression d'échantillons et la gestion des rôles |
 
-- `Failed to configure a DataSource`  : PostgreSQL n'est pas
-  lancé ou le port est incorrect. Vérifiez `docker ps` et `spring.datasource.url`.
-- **`Port 8081 was already in use`** : une instance précédente de l'application tourne encore.
-- **Erreur d'authentification JWT** : vérifiez que la variable d'environnement `JWT_SECRET` est bien définie.
-- **Erreurs Lombok à la compilation** : vérifiez que `pom.xml` déclare bien Lombok en
-  `annotationProcessorPaths` dans la configuration de `maven-compiler-plugin`.
-## Ce qui est fait
+Le contrôle d'accès est appliqué à deux niveaux : HTTP (`SecurityConfig`) et métier (`EchantillonService`).
+Le rôle est **relu en base à chaque requête** : il n'est jamais lu dans le token, donc un changement de
+rôle s'applique immédiatement, sans nouveau token.
 
-- Modèle de données (4 entités JPA) — voir `MODELE_DONNEES.md`
-- Repositories Spring Data JPA
-- DTOs (jamais d'exposition directe des entités JPA dans l'API)
-- Service métier avec gestion d'erreurs (`ResourceNotFoundException`, validation)
-- Contrôleur REST `EchantillonController` (CRUD + sous-ressources étapes/résultats)
-- Gestion d'erreurs centralisée (`GlobalExceptionHandler`) avec réponses JSON structurées
-- **Authentification JWT complète** : inscription, connexion, filtre de vérification de token,
-  protection des endpoints)
-- Clé JWT externalisée via variable d'environnement
+### Codes de réponse d'erreur
+
+| Code | Cas |
+|---|---|
+| 400 | Corps invalide, validation échouée (clé `erreurs`), paramètre de mauvais type |
+| 401 | Token absent, invalide, expiré, falsifié ; mauvais identifiants |
+| 403 | Rôle insuffisant ou échantillon d'un autre utilisateur |
+| 404 | Ressource ou URL inexistante |
+| 405 / 415 | Méthode HTTP ou type de contenu non supporté |
+| 409 | Email ou référence d'échantillon déjà utilisé |
+
+Toutes les erreurs partagent le même format JSON : `timestamp`, `status`, `error`, `message`.
 
 ## Tests Postman
 
-1. Importer `postman/eln_postman_collection.json` dans Postman.
-2. Vérifier que `baseUrl` vaut `http://localhost:8081`.
-3. Lancer la collection (36 requêtes).
+Fichiers dans le dossier `Postman/` :
 
-## Prochaine étape
+- `eln-collection.postman_collection.json` : 49 requêtes, 64 assertions
+- `eln-docker.postman_environment.json` : environnement avec `baseUrl`
 
-- **Tests JUnit + Testcontainers**
-- **Le front-end (Angular ou React)** qui consomme cette API : formulaire de connexion stockant le
-token, liste des échantillons, formulaire de création avec ajout dynamique d'étapes.
- 
+Procédure :
 
+1. Importer les deux fichiers dans Postman et choisir l'environnement **ELN - Docker**.
+2. Démarrer l'application (Docker Compose).
+3. Lancer la collection une première fois avec le **Collection Runner**. Elle crée le compte
+   `admin@labo.fr`. La requête `0b` échoue, car ce compte n'est pas encore ADMIN.
+4. Promouvoir `admin@labo.fr` en ADMIN (voir [Créer un compte ADMIN](#créer-un-compte-admin)).
+5. Relancer la collection en entier, dans l'ordre. Les requêtes dépendent les unes des autres.
 
+La collection couvre : inscription et connexion, rôle forcé à l'inscription, droits par rôle et par
+propriétaire, sécurité JWT (token absent, invalide, falsifié, schéma incorrect), gestion des erreurs
+(404, 400, 405, 415), suppression réservée à l'ADMIN.
 
+Ligne de commande (Newman) :
 
+```bash
+npm install -g newman
+newman run Postman/eln-collection.postman_collection.json \
+  -e Postman/eln-docker.postman_environment.json
+```
 
+## Tests automatisés et couverture
+
+```bash
+./mvnw verify
+```
+
+Les tests d'intégration (JUnit 5 + Testcontainers PostgreSQL) **nécessitent Docker**. Un seul conteneur
+PostgreSQL est démarré pour toute la série de tests. Ils couvrent l'authentification, les rôles, le
+contrôle d'accès par propriétaire, les doublons (409) et la gestion des erreurs, en plus des tests
+unitaires du filtre JWT, du service JWT, du service métier et du gestionnaire d'exceptions.
+
+Les tests utilisent le profil `test` et une base jetable : aucun secret réel n'est nécessaire.
+
+### Couverture JaCoCo
+
+Le rapport est généré par `mvn verify` :
+
+```
+target/site/jacoco/index.html
+```
+
+Le build **échoue** si la couverture passe sous **90 %** (instructions) ou **90 %** (branches).
+Les DTO, les modèles et la classe principale sont exclus du calcul. Pour baisser un seuil, modifier
+l'exécution `check` du plugin JaCoCo dans `pom.xml`, en connaissance de cause.
+
+## Intégration continue
+
+Le workflow `.github/workflows/backend-ci.yml` s'exécute à chaque push et pull request :
+
+1. **`test`** : compilation, tests, seuil de couverture JaCoCo, rapport de tests, publication du rapport
+   JaCoCo en artefact (onglet *Actions*, section *Artifacts*).
+2. **`docker`** : construction de l'image Docker, uniquement si `test` est au vert.
+
+Les secrets de la CI sont des valeurs factices, déclarées dans le workflow.
+
+## Dépannage
+
+| Symptôme | Cause et solution |
+|---|---|
+| `curl: (52) Empty reply from server` ou `(7) Failed to connect` juste après `docker compose up` | L'application démarre encore (10 à 20 s). Attendre `Started ElnBackendApplication` dans `docker compose logs -f app`. |
+| Conteneur `eln_backend` en `Restarting` | `docker compose logs app --tail 100` puis chercher `APPLICATION FAILED TO START` ou le dernier `Caused by:`. |
+| `Unable to determine Dialect without JDBC metadata` | La base est injoignable. Chercher `password authentication failed` dans les logs plus haut : faire `docker compose down -v`. |
+| `password authentication failed for user "eln_user"` | Le volume PostgreSQL date d'un autre mot de passe. `docker compose down -v` puis relancer. |
+| `no main manifest attribute, in app.jar` | Le plugin `spring-boot-maven-plugin` manque dans `pom.xml`. |
+| `Could not resolve placeholder 'JWT_SECRET'` | Variable absente : vérifier `.env` (Docker) ou la configuration d'exécution IntelliJ. |
+| `WeakKeyException` | `JWT_SECRET` fait moins de 32 caractères. |
+| `Port 8081 was already in use` | Une autre instance tourne (IDE ou conteneur). L'arrêter. |
+| `Failed to configure a DataSource` | PostgreSQL n'est pas lancé ou le port est incorrect : `docker ps`, puis vérifier `DB_URL`. |
+| `MalformedInputException` pendant le build Maven | Un fichier de `src/main/resources` n'est pas en UTF-8. Le convertir (IntelliJ : barre d'état → encodage → Convert → UTF-8). |
+| Tests : `Could not find a valid Docker environment` | Docker n'est pas démarré. |
+| Erreurs Lombok à la compilation | Vérifier que `pom.xml` déclare Lombok dans `annotationProcessorPaths` de `maven-compiler-plugin`. |
+
+## Production
+
+Points à traiter avant une mise en production réelle :
+
+- Utiliser des secrets générés et stockés hors du dépôt (gestionnaire de secrets de l'hébergeur).
+- Retirer la publication du port `5434` de PostgreSQL dans `docker-compose.yml`.
+- Remplacer `spring.jpa.hibernate.ddl-auto=update` par `validate` et versionner le schéma avec
+  Flyway ou Liquibase. `update` ne convient qu'au développement.
+- Placer l'API derrière un proxy HTTPS (le token circule dans un header).
+- Ne jamais créer de compte ADMIN avec un mot de passe par défaut.
+
+## Ce qui est fait
+
+- Modèle de données (4 entités JPA) : voir [MODELE_DONNEES.md](MODELE_DONNEES.md)
+- Repositories Spring Data JPA
+- DTO : les entités JPA ne sont jamais exposées directement dans l'API
+- Service métier avec contrôle d'accès par rôle et propriétaire
+- Contrôleur REST `EchantillonController` (CRUD et sous-ressources étapes/résultats)
+- Gestion d'erreurs centralisée (`GlobalExceptionHandler`), réponses JSON homogènes
+- Authentification JWT complète : inscription, connexion, filtre de vérification, endpoints protégés
+- Secrets externalisés par variables d'environnement
+- Tests d'intégration et unitaires, couverture JaCoCo avec seuil à 90 %
+- Collection Postman de bout en bout
+- Dockerfile, Docker Compose et pipeline GitHub Actions
+
+## Prochaines étapes
+
+- Exécuter la collection Postman (Newman) dans la CI, avec création automatique du compte ADMIN
+- Migrations de base de données avec Flyway
+- Front-end (Angular ou React) consommant l'API : connexion avec stockage du token, liste des
+  échantillons, formulaire de création avec ajout dynamique d'étapes
