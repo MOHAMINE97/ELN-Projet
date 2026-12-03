@@ -71,7 +71,7 @@ conditionne les droits d'accès côté API :
 - **TECHNICIEN** (rôle par défaut à l'inscription) : crée et consulte ses propres échantillons
   uniquement (`POST /api/echantillons`, `GET /api/echantillons/mine`).
 - **CHERCHEUR** / **ADMIN** : peuvent lister tous les échantillons
-  (`GET /api/echantillons`) 
+  (`GET /api/echantillons`)  et peuvent y ajouter des étapes et des résultats.
 - **ADMIN** : peut en supprimer (`DELETE /api/echantillons/{id}`).
 
 Le contrôle d'accès est appliqué :
@@ -98,10 +98,12 @@ Fait :
 6. Contrôle d'accès par propriétaire et hiérarchie de rôles.
 7. Clé JWT externalisée via variable d'environnement.
 8. Format d'erreur uniforme dans `GlobalExceptionHandler`.
+9. Tests JUnit + Testcontainers
 
-## Prochaine étape :
-- **Tests JUnit + Testcontainers**
-- **Front-end (Angular ou React)**
+## Prochaines étapes
+
+- Migrations Flyway
+- Front-end (Angular ou React)
 
 
 
