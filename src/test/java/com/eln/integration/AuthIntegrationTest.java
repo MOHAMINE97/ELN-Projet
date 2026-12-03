@@ -1,35 +1,145 @@
 package com.eln.integration;
 
 import com.eln.AbstractIntegrationTest;
+import com.eln.model.Enums.Role;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-
 import org.springframework.http.MediaType;
-
 
 class AuthIntegrationTest extends AbstractIntegrationTest {
 
+    @Test
+    @DisplayName("POST /api/auth/register - crée un utilisateur TECHNICIEN et renvoie un token")
+    void shouldRegisterNewUser() {
+        String email = uniqueEmail("register");
+
+        restTestClient.post()
+                .uri("/api/auth/register")
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(registerJson(email, PASSWORD))
+                .exchange()
+                .expectStatus().isCreated()
+                .expectBody()
+                .jsonPath("$.email").isEqualTo(email)
+                .jsonPath("$.role").isEqualTo("TECHNICIEN")
+                .jsonPath("$.token").isNotEmpty();
+    }
 
     @Test
-    @DisplayName("POST /api/auth/register - crée un nouvel utilisateur")
-    void shouldRegisterNewUser() {
+    @DisplayName("POST /api/auth/register - ignore un rôle ADMIN demandé par le client")
+    void shouldForceTechnicienRoleOnRegister() {
+        String email = uniqueEmail("escalade");
+
         restTestClient.post()
                 .uri("/api/auth/register")
                 .contentType(MediaType.APPLICATION_JSON)
                 .body("""
-                    {"email":"test@eln.com","password":"SecurePass123!"}
-                    """)
+                        {"email":"%s","motDePasse":"%s","nom":"Pirate","role":"ADMIN"}
+                        """.formatted(email, PASSWORD))
                 .exchange()
                 .expectStatus().isCreated()
                 .expectBody()
-                .jsonPath("$.email").isEqualTo("test@eln.com");
+                .jsonPath("$.role").isEqualTo("TECHNICIEN");
     }
 
     @Test
-    @DisplayName("GET /api/echantillons - retourne la liste avec token")
-    void shouldReturnEchantillonsWithToken() {
-        registerUser("user@eln.com", "SecurePass123!");
-        String token = authenticate("user@eln.com", "SecurePass123!");
+    @DisplayName("POST /api/auth/register - refuse un email déjà utilisé (409)")
+    void shouldRejectDuplicateEmail() {
+        String email = uniqueEmail("dup");
+        registerUser(email, PASSWORD);
+
+        restTestClient.post()
+                .uri("/api/auth/register")
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(registerJson(email, "OtherPass456!"))
+                .exchange()
+                .expectStatus().isEqualTo(409);
+    }
+
+    @Test
+    @DisplayName("POST /api/auth/register - refuse un mot de passe trop court (400)")
+    void shouldRejectShortPassword() {
+        restTestClient.post()
+                .uri("/api/auth/register")
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(registerJson(uniqueEmail("short"), "abc"))
+                .exchange()
+                .expectStatus().isBadRequest();
+    }
+
+    @Test
+    @DisplayName("POST /api/auth/login - retourne un JWT valide")
+    void shouldLoginAndReturnJwt() {
+        String email = uniqueEmail("login");
+        registerUser(email, PASSWORD);
+
+        restTestClient.post()
+                .uri("/api/auth/login")
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(loginJson(email, PASSWORD))
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.token").isNotEmpty();
+    }
+
+    @Test
+    @DisplayName("POST /api/auth/login - refuse un mauvais mot de passe (401)")
+    void shouldRejectWrongPassword() {
+        String email = uniqueEmail("wrongpwd");
+        registerUser(email, PASSWORD);
+
+        restTestClient.post()
+                .uri("/api/auth/login")
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(loginJson(email, "MauvaisMotDePasse"))
+                .exchange()
+                .expectStatus().isUnauthorized();
+    }
+
+    @Test
+    @DisplayName("POST /api/auth/login - refuse un utilisateur inconnu (401)")
+    void shouldRejectUnknownUser() {
+        restTestClient.post()
+                .uri("/api/auth/login")
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(loginJson(uniqueEmail("inconnu"), "Wrong1234"))
+                .exchange()
+                .expectStatus().isUnauthorized();
+    }
+
+    @Test
+    @DisplayName("GET /api/echantillons - 401 sans token")
+    void shouldRejectUnauthenticated() {
+        restTestClient.get()
+                .uri("/api/echantillons")
+                .exchange()
+                .expectStatus().isUnauthorized();
+    }
+
+    @Test
+    @DisplayName("GET /api/echantillons - 401 avec un token invalide")
+    void shouldRejectGarbageToken() {
+        restTestClient.get()
+                .uri("/api/echantillons/mine")
+                .header("Authorization", "Bearer pas.un.jwt")
+                .exchange()
+                .expectStatus().isUnauthorized();
+    }
+
+    @Test
+    @DisplayName("GET /api/echantillons - 403 pour un TECHNICIEN, 200 pour un CHERCHEUR")
+    void listAllIsRestrictedToPrivilegedRoles() {
+        String email = uniqueEmail("liste");
+        String token = registerAndLogin(email);
+
+        restTestClient.get()
+                .uri("/api/echantillons")
+                .header("Authorization", "Bearer " + token)
+                .exchange()
+                .expectStatus().isForbidden();
+
+        promote(email, Role.CHERCHEUR);
 
         restTestClient.get()
                 .uri("/api/echantillons")
@@ -39,59 +149,20 @@ class AuthIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    @DisplayName("POST /api/auth/register - refuse un email déjà utilisé")
-    void shouldRejectDuplicateEmail() {
-        // 1er enregistrement
-        registerUser("dup@eln.com", "SecurePass123!");
+    @DisplayName("GET /api/echantillons/mine - accessible à un TECHNICIEN avec token")
+    void technicienCanListOwnSamples() {
+        String token = registerAndLogin(uniqueEmail("mine"));
 
-        // 2e tentative → doit échouer
-        restTestClient.post()
-                .uri("/api/auth/register")
-                .contentType(MediaType.APPLICATION_JSON)
-                .body("""
-                {"email":"dup@eln.com","password":"OtherPass456!"}
-                """)
-                .exchange()
-                .expectStatus().isEqualTo(409); // ou 400 selon votre API
-    }
-
-    @Test
-    @DisplayName("POST /api/auth/login - retourne un JWT valide")
-    void shouldLoginAndReturnJwt() {
-        registerUser("login@eln.com", "SecurePass123!");
-
-        restTestClient.post()
-                .uri("/api/auth/login")
-                .contentType(MediaType.APPLICATION_JSON)
-                .body("""
-                {"email":"login@eln.com","password":"SecurePass123!"}
-                """)
-                .exchange()
-                .expectStatus().isOk()
-                .expectBody()
-                .jsonPath("$.token").isNotEmpty();
-    }
-
-    @Test
-    @DisplayName("POST /api/auth/login - refuse des identifiants invalides")
-    void shouldRejectInvalidCredentials() {
-        restTestClient.post()
-                .uri("/api/auth/login")
-                .contentType(MediaType.APPLICATION_JSON)
-                .body("""
-                {"email":"unknown@eln.com","password":"Wrong"}
-                """)
-                .exchange()
-                .expectStatus().isUnauthorized();
-    }
-
-    @Test
-    @DisplayName("GET /api/echantillons - retourne 401 sans token")
-    void shouldRejectUnauthenticated() {
         restTestClient.get()
-                .uri("/api/echantillons")
+                .uri("/api/echantillons/mine")
+                .header("Authorization", "Bearer " + token)
                 .exchange()
-                .expectStatus().isUnauthorized();
+                .expectStatus().isOk();
     }
+
+
+
+
+
 
 }
