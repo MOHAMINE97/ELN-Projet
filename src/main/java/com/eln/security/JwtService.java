@@ -10,18 +10,21 @@ import javax.crypto.SecretKey;
 import java.util.Date;
 import java.util.function.Function;
 
+import java.nio.charset.StandardCharsets;
+
 @Service
 public class JwtService {
 
-    // En production : à définir via variable d'environnement (JWT_SECRET), jamais en dur dans le code.
-    @Value("${JWT_SECRET}")
+    // Lue depuis la propriété jwt.secret (application.properties -> ${JWT_SECRET}).
+    // En production : définir la variable d'environnement JWT_SECRET (>= 32 caractères).
+    @Value("${jwt.secret}")
     private String secret;
 
     @Value("${jwt.expiration-ms:86400000}") // 24h par défaut
     private long expirationMs;
 
     private SecretKey getSigningKey() {
-        return Keys.hmacShaKeyFor(secret.getBytes());
+        return Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
     }
 
     public String genererToken(UserDetails userDetails) {
@@ -40,14 +43,16 @@ public class JwtService {
         return extraireClaim(token, Claims::getSubject);
     }
 
+
     public boolean estValide(String token, UserDetails userDetails) {
-        String email = extraireEmail(token);
-        return email.equals(userDetails.getUsername()) && !estExpire(token);
+        try {
+            String email = extraireEmail(token);
+            return email.equals(userDetails.getUsername());
+        } catch (JwtException | IllegalArgumentException e) {
+            return false;
+        }
     }
 
-    private boolean estExpire(String token) {
-        return extraireClaim(token, Claims::getExpiration).before(new Date());
-    }
 
     private <T> T extraireClaim(String token, Function<Claims, T> resolver) {
         Claims claims = Jwts.parser()
@@ -58,4 +63,3 @@ public class JwtService {
         return resolver.apply(claims);
     }
 }
-

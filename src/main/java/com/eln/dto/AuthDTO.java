@@ -19,8 +19,6 @@ public class AuthDTO {
 
         @NotBlank
         private String nom;
-
-        private Role role;
     }
 
     @Getter
