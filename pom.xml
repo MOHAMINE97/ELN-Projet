@@ -194,6 +194,7 @@
 				<configuration>
 					<excludes>
 						<exclude>com/eln/ElnBackendApplication*</exclude>
+                        <exclude>com/eln/config/CiAdminInitializer*</exclude>
 						<exclude>com/eln/dto/**</exclude>
 						<exclude>com/eln/model/**</exclude>
 					</excludes>

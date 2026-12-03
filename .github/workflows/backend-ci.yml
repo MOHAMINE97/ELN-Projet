@@ -51,12 +51,50 @@ jobs:
           path: target/site/jacoco/
           if-no-files-found: ignore
 
-  docker:
-    needs: test
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
+  e2e:
+      needs: test
+      runs-on: ubuntu-latest
+      timeout-minutes: 20
+      env:
+          # Valeurs factices pour la CI : jamais de vrais secrets ici
+          DB_PASSWORD: ci-only-password
+          JWT_SECRET: ci-only-secret-key-with-at-least-32-characters-long
+          SPRING_PROFILES_ACTIVE: prod,ci
+          ADMIN_EMAIL: admin@labo.fr
+          ADMIN_PASSWORD: CiAdminPass123!
+      steps:
+          - uses: actions/checkout@v4
 
-      - name: Build Docker image
-        run: docker build -t eln-backend:ci .
+          - name: Démarrer l'application avec Docker Compose
+            run: docker compose up --build -d
+
+          - name: Attendre le démarrage de l'API
+            run: |
+                for i in $(seq 1 40); do
+                  code=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:8081/api/echantillons/mine || true)
+                  if [ "$code" = "401" ]; then
+                    echo "API prête"
+                    exit 0
+                  fi
+                  sleep 3
+                done
+                echo "L'API n'a pas démarré"
+                docker compose logs app
+                exit 1
+
+          - name: Installer Newman
+            run: npm install -g newman
+
+          - name: Lancer la collection Postman
+            run: |
+                newman run Postman/eln-collection.postman_collection.json \
+                  -e Postman/eln-docker.postman_environment.json \
+                  --env-var "password=$ADMIN_PASSWORD"
+
+          - name: Logs de l'application (en cas d'échec)
+            if: failure()
+            run: docker compose logs app
+
+          - name: Arrêter les conteneurs
+            if: always()
+            run: docker compose down -v
