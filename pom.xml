@@ -105,7 +105,21 @@
 		</dependency>
 
 
-		<!-- Test de base (JUnit 5, Mockito, AssertJ, MockMvc...) -->
+        <!-- Flyway : gestion des migrations de base de données -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-flyway</artifactId>
+        </dependency>
+
+        <!-- Support PostgreSQL pour Flyway -->
+        <dependency>
+            <groupId>org.flywaydb</groupId>
+            <artifactId>flyway-database-postgresql</artifactId>
+        </dependency>
+
+
+
+        <!-- Test de base (JUnit 5, Mockito, AssertJ, MockMvc...) -->
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-test</artifactId>
