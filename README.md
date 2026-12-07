@@ -9,18 +9,19 @@ Le modèle de données est décrit dans [MODELE_DONNEES.md](MODELE_DONNEES.md).
 
 1. [Prérequis](#prérequis)
 2. [Configuration](#configuration)
-3. [Démarrage avec Docker Compose](#démarrage-avec-docker-compose)
-4. [Démarrage en développement (IntelliJ / Maven)](#démarrage-en-développement-intellij--maven)
-5. [Créer un compte ADMIN](#créer-un-compte-admin)
-6. [Tester avec curl](#tester-avec-curl)
-7. [Endpoints, rôles et droits](#endpoints-rôles-et-droits)
-8. [Tests Postman](#tests-postman)
-9. [Tests automatisés et couverture](#tests-automatisés-et-couverture)
-10. [Intégration continue](#intégration-continue)
-11. [Dépannage](#dépannage)
-12. [Production](#production)
-13. [Ce qui est fait](#ce-qui-est-fait)
-14. [Prochaines étapes](#prochaines-étapes)
+3. [Migrations de base de données (Flyway)](#migrations-de-base-de-données-flyway)
+4. [Démarrage avec Docker Compose](#démarrage-avec-docker-compose)
+5. [Démarrage en développement (IntelliJ / Maven)](#démarrage-en-développement-intellij--maven)
+6. [Créer un compte ADMIN](#créer-un-compte-admin)
+7. [Tester avec curl](#tester-avec-curl)
+8. [Endpoints, rôles et droits](#endpoints-rôles-et-droits)
+9. [Tests Postman](#tests-postman)
+10. [Tests automatisés et couverture](#tests-automatisés-et-couverture)
+11. [Intégration continue](#intégration-continue)
+12. [Dépannage](#dépannage)
+13. [Production](#production)
+14. [Ce qui est fait](#ce-qui-est-fait)
+15. [Prochaines étapes](#prochaines-étapes)
 
 ## Prérequis
 
@@ -66,6 +67,27 @@ PowerShell :
 
 ```powershell
 [Convert]::ToBase64String((1..48 | ForEach-Object { Get-Random -Maximum 256 }) -as [byte[]])
+```
+
+## Migrations de base de données (Flyway)
+
+Le schéma de la base est géré par Flyway. Hibernate ne modifie plus la base.
+
+- Les scripts sont dans `src/main/resources/db/migration`.
+- Le schéma initial est dans `V1__initial_schema.sql` (les 4 tables).
+- Nom d'un nouveau script : `V2__description.sql`, `V3__description.sql`, etc.
+- **Ne jamais modifier un script déjà appliqué.** Créer un nouveau script à la place.
+- Au démarrage de l'application, Flyway applique les scripts manquants.
+- Flyway crée lui-même la table `flyway_schema_history`. Elle ne doit **pas** apparaître dans
+  les scripts.
+- Les tests d'intégration (Testcontainers) appliquent aussi les migrations sur une base vide.
+  Ils vérifient donc que les scripts sont corrects.
+
+Dans les logs, une migration réussie ressemble à ceci :
+
+```
+Migrating schema "public" to version "1 - initial schema"
+Successfully applied 1 migration to schema "public", now at version v1
 ```
 
 ## Démarrage avec Docker Compose
@@ -132,6 +154,7 @@ $env:JWT_SECRET = "votre-cle-secrete-longue-et-aleatoire"
 ```
 
 L'API démarre sur `http://localhost:8081` et se connecte à la base sur `127.0.0.1:5434`.
+Flyway crée les tables au premier démarrage.
 
 > Ne pas lancer en même temps le conteneur `app` et l'application depuis l'IDE : les deux utiliseraient
 > le port 8081.
@@ -184,7 +207,7 @@ curl -X POST http://localhost:8081/api/auth/login \
 
 ```bash
 TOKEN="collez_le_token_ici"
- 
+
 curl -X POST http://localhost:8081/api/echantillons \
   -H "Content-Type: application/json" \
   -H "Authorization: Bearer $TOKEN" \
@@ -266,7 +289,7 @@ Fichiers dans le dossier `Postman/` :
 - `eln-collection.postman_collection.json` : 49 requêtes, 64 assertions
 - `eln-docker.postman_environment.json` : environnement avec `baseUrl`
 
-Procédure :
+Procédure en local :
 
 1. Importer les deux fichiers dans Postman et choisir l'environnement **ELN - Docker**.
 2. Démarrer l'application (Docker Compose).
@@ -287,6 +310,9 @@ newman run Postman/eln-collection.postman_collection.json \
   -e Postman/eln-docker.postman_environment.json
 ```
 
+Dans la CI, Newman est exécuté automatiquement. Le compte ADMIN est créé et promu sans action
+manuelle (voir [Intégration continue](#intégration-continue)).
+
 ## Tests automatisés et couverture
 
 ```bash
@@ -294,9 +320,10 @@ newman run Postman/eln-collection.postman_collection.json \
 ```
 
 Les tests d'intégration (JUnit 5 + Testcontainers PostgreSQL) **nécessitent Docker**. Un seul conteneur
-PostgreSQL est démarré pour toute la série de tests. Ils couvrent l'authentification, les rôles, le
-contrôle d'accès par propriétaire, les doublons (409) et la gestion des erreurs, en plus des tests
-unitaires du filtre JWT, du service JWT, du service métier et du gestionnaire d'exceptions.
+PostgreSQL est démarré pour toute la série de tests. Le schéma est créé par les migrations Flyway.
+Ils couvrent l'authentification, les rôles, le contrôle d'accès par propriétaire, les doublons (409) et
+la gestion des erreurs, en plus des tests unitaires du filtre JWT, du service JWT, du service métier et
+du gestionnaire d'exceptions.
 
 Les tests utilisent le profil `test` et une base jetable : aucun secret réel n'est nécessaire.
 
@@ -319,6 +346,8 @@ Le workflow `.github/workflows/backend-ci.yml` s'exécute à chaque push et pull
 1. **`test`** : compilation, tests, seuil de couverture JaCoCo, rapport de tests, publication du rapport
    JaCoCo en artefact (onglet *Actions*, section *Artifacts*).
 2. **`docker`** : construction de l'image Docker, uniquement si `test` est au vert.
+3. **`newman`** : démarre l'application, crée le compte ADMIN automatiquement et exécute la collection
+   Postman.
 
 Les secrets de la CI sont des valeurs factices, déclarées dans le workflow.
 
@@ -338,6 +367,9 @@ Les secrets de la CI sont des valeurs factices, déclarées dans le workflow.
 | `MalformedInputException` pendant le build Maven | Un fichier de `src/main/resources` n'est pas en UTF-8. Le convertir (IntelliJ : barre d'état → encodage → Convert → UTF-8). |
 | Tests : `Could not find a valid Docker environment` | Docker n'est pas démarré. |
 | Erreurs Lombok à la compilation | Vérifier que `pom.xml` déclare Lombok dans `annotationProcessorPaths` de `maven-compiler-plugin`. |
+| `relation "flyway_schema_history" already exists` | Le script `V1` contient la table de Flyway. Supprimer de ce script le `CREATE TABLE`, le `ALTER TABLE` et le `CREATE INDEX` de `flyway_schema_history`. Pour un nouveau dump, ajouter `--exclude-table=flyway_schema_history` à `pg_dump`. |
+| `No migrations found` dans les logs Flyway | Le dossier `src/main/resources/db/migration` est vide ou absent de l'image. Vérifier les scripts, puis reconstruire : `docker compose up --build -d`. |
+| `Migration checksum mismatch` | Un script déjà appliqué a été modifié. Remettre le script d'origine et créer un nouveau script `V<n>`. En développement seulement : `docker compose down -v`. |
 
 ## Production
 
@@ -345,8 +377,10 @@ Points à traiter avant une mise en production réelle :
 
 - Utiliser des secrets générés et stockés hors du dépôt (gestionnaire de secrets de l'hébergeur).
 - Retirer la publication du port `5434` de PostgreSQL dans `docker-compose.yml`.
-- Remplacer `spring.jpa.hibernate.ddl-auto=update` par `validate` et versionner le schéma avec
-  Flyway ou Liquibase. `update` ne convient qu'au développement.
+- Garder `spring.jpa.hibernate.ddl-auto=validate` (ou `none`). Seul Flyway modifie le schéma.
+- Base de production déjà existante (créée avant Flyway) : ajouter
+  `spring.flyway.baseline-on-migrate=true` et `spring.flyway.baseline-version=1`,
+  pour que Flyway ne recrée pas les tables.
 - Placer l'API derrière un proxy HTTPS (le token circule dans un header).
 - Ne jamais créer de compte ADMIN avec un mot de passe par défaut.
 
@@ -360,13 +394,13 @@ Points à traiter avant une mise en production réelle :
 - Gestion d'erreurs centralisée (`GlobalExceptionHandler`), réponses JSON homogènes
 - Authentification JWT complète : inscription, connexion, filtre de vérification, endpoints protégés
 - Secrets externalisés par variables d'environnement
+- Migrations de base de données avec Flyway (`src/main/resources/db/migration`)
 - Tests d'intégration et unitaires, couverture JaCoCo avec seuil à 90 %
 - Collection Postman de bout en bout
 - Dockerfile, Docker Compose et pipeline GitHub Actions
+- Collection Postman exécutée dans la CI avec Newman, avec création automatique du compte ADMIN
 
 ## Prochaines étapes
 
-- Exécuter la collection Postman (Newman) dans la CI, avec création automatique du compte ADMIN
-- Migrations de base de données avec Flyway
 - Front-end (Angular ou React) consommant l'API : connexion avec stockage du token, liste des
   échantillons, formulaire de création avec ajout dynamique d'étapes
