@@ -49,7 +49,7 @@ public class AuthService {
         String token = jwtService.genererToken(principal);
 
         return new AuthDTO.AuthResponse(token, sauvegarde.getId(), sauvegarde.getEmail(),
-                sauvegarde.getNom(), sauvegarde.getRole());
+                sauvegarde.getNom(), sauvegarde.getRole(), jwtService.extraireExpiration(token));
     }
 
     public AuthDTO.AuthResponse connecter(AuthDTO.LoginRequest request) {
@@ -65,6 +65,6 @@ public class AuthService {
         String token = jwtService.genererToken(principal);
 
         return new AuthDTO.AuthResponse(token, utilisateur.getId(), utilisateur.getEmail(),
-                utilisateur.getNom(), utilisateur.getRole());
+                utilisateur.getNom(), utilisateur.getRole(), jwtService.extraireExpiration(token));
     }
 }

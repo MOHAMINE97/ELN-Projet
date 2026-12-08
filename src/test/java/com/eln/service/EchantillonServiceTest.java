@@ -17,6 +17,9 @@ import com.eln.repository.ResultatCaracterisationRepository;
 import com.eln.repository.UtilisateurRepository;
 import com.eln.security.UserPrincipal;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -184,11 +187,12 @@ class EchantillonServiceTest {
     @Test
     void listerTous_retourneListeVide() {
 
-        when(echantillonRepository.findAll())
-                .thenReturn(List.of());
+        var pageable = PageRequest.of(0, 20);
+        when(echantillonRepository.findAll(pageable))
+                .thenReturn(new PageImpl<>(List.of(), pageable, 0));
 
-        List<EchantillonDTO.SummaryResponse> result =
-                service.listerTous();
+        Page<EchantillonDTO.SummaryResponse> result =
+                service.listerTous(pageable);
 
         assertNotNull(result);
         assertTrue(result.isEmpty());
@@ -203,18 +207,19 @@ class EchantillonServiceTest {
         // Deuxième échantillon : propriétaire absent.
         Echantillon deuxieme = creerEchantillon(2L, null);
 
-        when(echantillonRepository.findAll())
-                .thenReturn(List.of(premier, deuxieme));
+        var pageable = PageRequest.of(0, 20);
+        when(echantillonRepository.findAll(pageable))
+                .thenReturn(new PageImpl<>(List.of(premier, deuxieme), pageable, 2));
 
-        List<EchantillonDTO.SummaryResponse> result =
-                service.listerTous();
+        Page<EchantillonDTO.SummaryResponse> result =
+                service.listerTous(pageable);
 
-        assertEquals(2, result.size());
+        assertEquals(2, result.getContent().size());
 
-        assertEquals("REF-001", result.get(0).getReference());
-        assertEquals("Mohamed", result.get(0).getProprietaireNom());
+        assertEquals("REF-001", result.getContent().get(0).getReference());
+        assertEquals("Mohamed", result.getContent().get(0).getProprietaireNom());
 
-        assertNull(result.get(1).getProprietaireNom());
+        assertNull(result.getContent().get(1).getProprietaireNom());
     }
 
     // =====================================================
@@ -224,11 +229,12 @@ class EchantillonServiceTest {
     @Test
     void listerParProprietaire_retourneListeVide() {
 
-        when(echantillonRepository.findByProprietaireId(1L))
-                .thenReturn(List.of());
+        var pageable = PageRequest.of(0, 20);
+        when(echantillonRepository.findByProprietaireId(1L, pageable))
+                .thenReturn(new PageImpl<>(List.of(), pageable, 0));
 
-        List<EchantillonDTO.SummaryResponse> result =
-                service.listerParProprietaire(1L);
+        Page<EchantillonDTO.SummaryResponse> result =
+                service.listerParProprietaire(1L, pageable);
 
         assertNotNull(result);
         assertTrue(result.isEmpty());
@@ -237,15 +243,16 @@ class EchantillonServiceTest {
     @Test
     void listerParProprietaire_retourneListeRemplie() {
 
-        when(echantillonRepository.findByProprietaireId(1L))
-                .thenReturn(List.of(echantillon));
+        var pageable = PageRequest.of(0, 20);
+        when(echantillonRepository.findByProprietaireId(1L, pageable))
+                .thenReturn(new PageImpl<>(List.of(echantillon), pageable, 1));
 
-        List<EchantillonDTO.SummaryResponse> result =
-                service.listerParProprietaire(1L);
+        Page<EchantillonDTO.SummaryResponse> result =
+                service.listerParProprietaire(1L, pageable);
 
-        assertEquals(1, result.size());
-        assertEquals("REF-001", result.get(0).getReference());
-        assertEquals("Mohamed", result.get(0).getProprietaireNom());
+        assertEquals(1, result.getContent().size());
+        assertEquals("REF-001", result.getContent().get(0).getReference());
+        assertEquals("Mohamed", result.getContent().get(0).getProprietaireNom());
     }
 
     // =====================================================

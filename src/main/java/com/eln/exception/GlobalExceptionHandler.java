@@ -15,7 +15,6 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
-import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -72,7 +71,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         ex.getBindingResult().getFieldErrors()
                 .forEach(err -> erreurs.put(err.getField(), err.getDefaultMessage()));
 
-        Map<String, Object> body = buildBody(HttpStatus.BAD_REQUEST, "Validation échouée");
+        Map<String, Object> body = ApiErrorResponse.body(HttpStatus.BAD_REQUEST, "Validation échouée");
         body.put("erreurs", erreurs);
         return ResponseEntity.badRequest().body(body);
     }
@@ -83,7 +82,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
                                                                   HttpStatusCode status,
                                                                   WebRequest request) {
         return ResponseEntity.badRequest()
-                .body(buildBody(HttpStatus.BAD_REQUEST, "Corps de requête JSON invalide ou illisible"));
+                .body(ApiErrorResponse.body(HttpStatus.BAD_REQUEST, "Corps de requête JSON invalide ou illisible"));
     }
 
     /**
@@ -99,7 +98,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         HttpStatus status = HttpStatus.valueOf(statusCode.value());
         return ResponseEntity.status(statusCode)
                 .headers(headers)
-                .body(buildBody(status, messageFor(status)));
+                .body(ApiErrorResponse.body(status, messageFor(status)));
     }
 
     // ---------- Méthodes utilitaires ----------
@@ -116,15 +115,6 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     }
 
     private ResponseEntity<Map<String, Object>> buildResponse(HttpStatus status, String message) {
-        return ResponseEntity.status(status).body(buildBody(status, message));
-    }
-
-    private Map<String, Object> buildBody(HttpStatus status, String message) {
-        Map<String, Object> body = new HashMap<>();
-        body.put("timestamp", LocalDateTime.now());
-        body.put("status", status.value());
-        body.put("error", status.getReasonPhrase());
-        body.put("message", message);
-        return body;
+        return ResponseEntity.status(status).body(ApiErrorResponse.body(status, message));
     }
 }

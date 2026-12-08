@@ -8,10 +8,12 @@ import jakarta.servlet.http.HttpServletResponse;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
 
 import java.io.IOException;
 
@@ -83,7 +85,6 @@ class JwtAuthenticationFilterTest {
                 .password("password")
                 .roles("ADMIN")
                 .build();
-
         when(request.getHeader("Authorization")).thenReturn("Bearer token-valide");
         when(jwtService.extraireEmail("token-valide")).thenReturn("admin@labo.fr");
         when(userDetailsService.loadUserByUsername("admin@labo.fr")).thenReturn(user);
@@ -106,7 +107,6 @@ class JwtAuthenticationFilterTest {
                 .password("password")
                 .roles("ADMIN")
                 .build();
-
         when(request.getHeader("Authorization")).thenReturn("Bearer token-invalide");
         when(jwtService.extraireEmail("token-invalide")).thenReturn("admin@labo.fr");
         when(userDetailsService.loadUserByUsername("admin@labo.fr")).thenReturn(user);
@@ -146,6 +146,32 @@ class JwtAuthenticationFilterTest {
         verify(filterChain).doFilter(request, response);
     }
 
+    @Test
+    void neAuthentifiePas_siUtilisateurDuTokenNExistePlus()
+            throws ServletException, IOException {
+        when(request.getHeader("Authorization")).thenReturn("Bearer token-utilisateur-inconnu");
+        when(jwtService.extraireEmail("token-utilisateur-inconnu")).thenReturn("supprime@labo.fr");
+        when(userDetailsService.loadUserByUsername("supprime@labo.fr"))
+                .thenThrow(new UsernameNotFoundException("Utilisateur introuvable"));
+
+        executerFiltre();
+
+        assertNull(SecurityContextHolder.getContext().getAuthentication());
+        verify(filterChain).doFilter(request, response);
+    }
+
+    @Test
+    void propageErreurAccesBaseAuLieuDeLaTransformerEnTokenInvalide()
+            throws ServletException, IOException {
+        when(request.getHeader("Authorization")).thenReturn("Bearer token-valide");
+        when(jwtService.extraireEmail("token-valide")).thenReturn("admin@labo.fr");
+        when(userDetailsService.loadUserByUsername("admin@labo.fr"))
+                .thenThrow(new DataAccessResourceFailureException("Base indisponible"));
+
+        assertThrows(DataAccessResourceFailureException.class, this::executerFiltre);
+        verify(filterChain, never()).doFilter(request, response);
+    }
+
 
     @Test
     void neReauthentifiePas_siUtilisateurDejaAuthentifie()
@@ -165,9 +191,6 @@ class JwtAuthenticationFilterTest {
         when(request.getHeader("Authorization"))
                 .thenReturn("Bearer token-valide");
 
-        when(jwtService.extraireEmail("token-valide"))
-                .thenReturn("admin@labo.fr");
-
         // Act
         executerFiltre();
 
@@ -178,7 +201,7 @@ class JwtAuthenticationFilterTest {
         );
 
         // Aucun chargement supplémentaire de l'utilisateur
-        verifyNoInteractions(userDetailsService);
+        verifyNoInteractions(jwtService, userDetailsService);
 
         // La chaîne continue normalement
         verify(filterChain).doFilter(request, response);
