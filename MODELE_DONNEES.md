@@ -93,19 +93,24 @@ Fait :
 1. Modèle de données JPA (ce document).
 2. Repositories Spring Data JPA.
 3. DTOs et service métier (`EchantillonService`).
-4. Contrôleur REST (`EchantillonController`) avec gestion d'erreurs centralisée.
+4. Contrôleur REST (`EchantillonController`) avec création, consultation, suppression ADMIN, ajout d'étapes et de résultats, et gestion d'erreurs centralisée.
 5. Authentification JWT complète (inscription, connexion, protection par rôle). 
 6. Contrôle d'accès par propriétaire et hiérarchie de rôles.
 7. Clé JWT externalisée via variable d'environnement.
 8. Format d'erreur uniforme dans `GlobalExceptionHandler`.
-9. Tests JUnit + Testcontainers
+9. Tests JUnit + Testcontainers.
+10. Migrations Flyway en place : le schéma initial est créé par
+    `src/main/resources/db/migration/V1__initial_schema.sql`.
+
+Le périmètre du MVP est limité à la création et à la consultation paginée des échantillons, à
+l'ajout d'étapes et de résultats, et à la suppression par un ADMIN. Aucune opération de
+modification d'échantillon ou de suppression par son propriétaire n'est proposée. La recherche et
+le transfert de fichiers sont également hors périmètre. Les listes sont paginées par `page` (index
+à partir de 0) et `size` (20 par défaut, 100 maximum). `cheminFichierBrut` reste une référence
+textuelle et ne correspond pas à une fonctionnalité de transfert de fichier.
 
 ## Prochaines étapes
 
-- Migrations Flyway
 - Front-end (Angular ou React)
-
-
-
 
 

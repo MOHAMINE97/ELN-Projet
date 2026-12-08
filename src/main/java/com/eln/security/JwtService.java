@@ -7,6 +7,7 @@ import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Service;
 
 import javax.crypto.SecretKey;
+import java.time.Instant;
 import java.util.Date;
 import java.util.function.Function;
 
@@ -41,6 +42,10 @@ public class JwtService {
 
     public String extraireEmail(String token) {
         return extraireClaim(token, Claims::getSubject);
+    }
+
+    public Instant extraireExpiration(String token) {
+        return extraireClaim(token, claims -> claims.getExpiration().toInstant());
     }
 
 

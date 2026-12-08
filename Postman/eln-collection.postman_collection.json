@@ -174,7 +174,35 @@
                   "pm.collectionVariables.set('token', d.token);",
                   "pm.collectionVariables.set('techId', d.userId);",
                   "pm.test('Rôle TECHNICIEN', () => pm.expect(d.role).to.eql('TECHNICIEN'));",
-                  "pm.test('Token présent', () => pm.expect(d.token).to.be.a('string').and.not.empty);"
+                  "pm.test('Token présent', () => pm.expect(d.token).to.be.a('string').and.not.empty);",
+                  "pm.test('Expiration du token présente', () => pm.expect(d.expiresAt).to.be.a('string').and.not.empty);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "1a - Restaurer le profil courant (GET /me)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/me"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json();",
+                  "pm.test('Profil courant correspond au compte connecté', () => { pm.expect(d.userId).to.eql(Number(pm.collectionVariables.get('techId'))); pm.expect(d.email).to.eql(pm.collectionVariables.get('emailTech')); pm.expect(d.role).to.eql('TECHNICIEN'); });",
+                  "pm.test('Aucune donnée sensible', () => pm.expect(d).not.to.have.property('motDePasseHash'));"
                 ]
               }
             }
@@ -450,6 +478,61 @@
           ]
         },
         {
+          "name": "1terbis - ADMIN liste les utilisateurs avec identifiants",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenAdmin}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/admin/utilisateurs?page=0&size=100"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json();",
+                  "pm.test('Liste paginée', () => { pm.expect(d.content).to.be.an('array'); pm.expect(d.page.totalElements).to.be.a('number'); });",
+                  "const user = d.content.find(u => u.id === Number(pm.collectionVariables.get('techId')));",
+                  "pm.test('Utilisateur cible contient id, email, nom et rôle', () => { pm.expect(user).to.exist; pm.expect(user.email).to.eql(pm.collectionVariables.get('emailTech')); pm.expect(user.nom).to.eql('Test Technicien'); pm.expect(user.role).to.eql('TECHNICIEN'); });",
+                  "pm.test('Aucun hash de mot de passe exposé', () => pm.expect(d.content.every(u => !Object.prototype.hasOwnProperty.call(u, 'motDePasseHash'))).to.eql(true));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "1terter - TECHNICIEN ne peut pas lister les utilisateurs (403)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/admin/utilisateurs"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 403', () => pm.response.to.have.status(403));",
+                  "const e = pm.response.json();",
+                  "pm.test('Format JSON standard', () => { pm.expect(e.status).to.eql(403); pm.expect(e.message).to.eql('Accès refusé'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "1quater - ADMIN promeut le chercheur (204)",
           "request": {
             "method": "PATCH",
@@ -563,6 +646,27 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Statut 401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2a-bis - GET /me sans token (401 homogène)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/auth/me"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 401', () => pm.response.to.have.status(401));",
+                  "const e = pm.response.json();",
+                  "pm.test('Format JSON standard', () => { pm.expect(e.status).to.eql(401); pm.expect(e.message).to.eql('Authentification requise'); pm.expect(e.timestamp).to.exist; });"
                 ]
               }
             }
@@ -694,7 +798,10 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Statut 200', () => pm.response.to.have.status(200));"
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "const page = pm.response.json();",
+                  "pm.test('Réponse paginée', () => pm.expect(page.content).to.be.an('array'));",
+                  "pm.test('Métadonnées de pagination', () => pm.expect(page.page.size).to.eql(20));"
                 ]
               }
             }
@@ -972,7 +1079,10 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Statut 200', () => pm.response.to.have.status(200));"
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "const page = pm.response.json();",
+                  "pm.test('Réponse paginée', () => pm.expect(page.content).to.be.an('array'));",
+                  "pm.test('Métadonnées de pagination', () => pm.expect(page.page.size).to.eql(20));"
                 ]
               }
             }

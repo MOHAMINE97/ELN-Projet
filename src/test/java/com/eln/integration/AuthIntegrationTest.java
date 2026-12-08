@@ -22,7 +22,8 @@ class AuthIntegrationTest extends AbstractIntegrationTest {
                 .expectBody()
                 .jsonPath("$.email").isEqualTo(email)
                 .jsonPath("$.role").isEqualTo("TECHNICIEN")
-                .jsonPath("$.token").isNotEmpty();
+                .jsonPath("$.token").isNotEmpty()
+                .jsonPath("$.expiresAt").isNotEmpty();
     }
 
     @Test
@@ -80,7 +81,39 @@ class AuthIntegrationTest extends AbstractIntegrationTest {
                 .exchange()
                 .expectStatus().isOk()
                 .expectBody()
-                .jsonPath("$.token").isNotEmpty();
+                .jsonPath("$.token").isNotEmpty()
+                .jsonPath("$.expiresAt").isNotEmpty();
+    }
+
+    @Test
+    @DisplayName("GET /api/auth/me - restaure le profil et le rôle courant avec le JWT")
+    void shouldReturnCurrentUserAndLatestRole() {
+        String email = uniqueEmail("me");
+        String token = registerAndLogin(email);
+        long userId = utilisateurRepository.findByEmail(email).orElseThrow().getId();
+
+        restTestClient.get()
+                .uri("/api/auth/me")
+                .header("Authorization", "Bearer " + token)
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.userId").isEqualTo(userId)
+                .jsonPath("$.email").isEqualTo(email)
+                .jsonPath("$.nom").isEqualTo("Testeur")
+                .jsonPath("$.role").isEqualTo("TECHNICIEN")
+                .jsonPath("$.token").doesNotExist()
+                .jsonPath("$.motDePasseHash").doesNotExist();
+
+        promote(email, Role.CHERCHEUR);
+
+        restTestClient.get()
+                .uri("/api/auth/me")
+                .header("Authorization", "Bearer " + token)
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.role").isEqualTo("CHERCHEUR");
     }
 
     @Test

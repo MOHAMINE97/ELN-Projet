@@ -37,17 +37,29 @@ L'application lit ses secrets dans des variables d'environnement. **Aucun secret
 |---|---|---|
 | `DB_PASSWORD` | oui | Mot de passe PostgreSQL de l'utilisateur `eln_user` |
 | `JWT_SECRET` | oui | Clé de signature des tokens, **32 caractères minimum** |
+| `CORS_ALLOWED_ORIGINS` | oui avec Docker/profil `prod` | Origines du frontend autorisées, séparées par des virgules |
 | `DB_URL` | non | URL JDBC. Défaut : `jdbc:postgresql://127.0.0.1:5434/eln_db` |
 | `DB_USER` | non | Utilisateur de la base. Défaut : `eln_user` |
 | `SPRING_PROFILES_ACTIVE` | non | `prod` dans Docker Compose |
 
 ### Fichier `.env` (Docker Compose)
 
-Copier le modèle, puis renseigner les vraies valeurs :
+Copier le modèle, puis remplacer les valeurs d'exemple par des valeurs adaptées à l'environnement.
+En production, `CORS_ALLOWED_ORIGINS` doit contenir l'origine HTTPS réelle du frontend ; l'API
+refuse maintenant de démarrer avec une origine par défaut implicite.
 
 ```bash
 cp .env.example .env
 ```
+
+Pour restaurer le profil après un rechargement de page, envoyer le token stocké :
+
+```bash
+curl http://localhost:8081/api/auth/me -H "Authorization: Bearer $TOKEN"
+```
+
+Cette route renvoie `userId`, `email`, `nom` et le rôle courant (relu depuis la base). Un token
+absent, invalide ou expiré reçoit `401`.
 
 ```
 DB_PASSWORD=un-mot-de-passe-solide
@@ -111,7 +123,7 @@ Services démarrés :
 | Service | Conteneur | Port hôte |
 |---|---|---|
 | API Spring Boot | `eln_backend` | `8081` |
-| PostgreSQL 16 | `eln_postgres` | `5434` (vers 5432 dans le conteneur) |
+| PostgreSQL 16 | `eln_postgres` | `127.0.0.1:5434` (développement local uniquement) |
 
 Commandes utiles :
 
@@ -124,6 +136,16 @@ docker compose down -v        # arrêter ET effacer la base
 > **Important** : si le volume PostgreSQL existe déjà avec un autre mot de passe, la connexion échoue
 > (`password authentication failed`). PostgreSQL ne change jamais le mot de passe d'un volume existant.
 > Après tout changement de `DB_PASSWORD`, faire `docker compose down -v`.
+
+Le port PostgreSQL est publié uniquement sur `127.0.0.1` par `docker-compose.override.yml` pour
+faciliter le développement local. En production, démarrer uniquement le fichier de base, sans l'override :
+
+```bash
+docker compose -f docker-compose.yml up --build -d
+```
+
+Le conteneur applicatif continuera à joindre PostgreSQL via le réseau Docker interne ; aucun port
+PostgreSQL ne sera publié sur l'hôte.
 
 ## Démarrage en développement (IntelliJ / Maven)
 
@@ -177,6 +199,7 @@ Un `down -v` efface la base : il faut alors refaire ces deux étapes.
 Ensuite, cet ADMIN peut promouvoir les autres utilisateurs :
 
 ```
+GET   /api/admin/utilisateurs              → liste paginée (id, email, nom, rôle)
 PATCH /api/admin/utilisateurs/{id}/role     {"role": "CHERCHEUR"}     → 204
 ```
 
@@ -194,6 +217,7 @@ curl -X POST http://localhost:8081/api/auth/register \
 ```
 
 La réponse (`201`) contient un `token` JWT, valable 24 h, et le rôle `TECHNICIEN`.
+Elle inclut également `expiresAt`, l'instant d'expiration du token au format ISO-8601.
 
 ### 2. Se connecter
 
@@ -250,6 +274,7 @@ curl http://localhost:8081/api/echantillons/1 -H "Authorization: Bearer $TOKEN"
 |---|---|---|
 | POST | `/api/auth/register` | Public |
 | POST | `/api/auth/login` | Public |
+| GET | `/api/auth/me` | Authentifié (profil et rôle actuels) |
 | POST | `/api/echantillons` | Authentifié |
 | GET | `/api/echantillons/mine` | Authentifié (ses propres échantillons) |
 | GET | `/api/echantillons/{id}` | Propriétaire, CHERCHEUR ou ADMIN |
@@ -257,13 +282,33 @@ curl http://localhost:8081/api/echantillons/1 -H "Authorization: Bearer $TOKEN"
 | POST | `/api/echantillons/{id}/resultats` | Propriétaire, CHERCHEUR ou ADMIN |
 | GET | `/api/echantillons` | CHERCHEUR ou ADMIN |
 | DELETE | `/api/echantillons/{id}` | ADMIN uniquement |
+| GET | `/api/admin/utilisateurs` | ADMIN uniquement |
 | PATCH | `/api/admin/utilisateurs/{id}/role` | ADMIN uniquement |
+
+Les endpoints de liste `GET /api/echantillons`, `GET /api/echantillons/mine` et
+`GET /api/admin/utilisateurs` sont paginés :
+`page` commence à `0`, `size` vaut `20` par défaut et est plafonné à `100`. Les réponses suivent le
+format stable Spring `PagedModel`, avec les éléments dans `content` et les métadonnées sous `page`
+(`number`, `size`, `totalElements`, `totalPages`, etc.). Le tri par défaut est `dateCreation`
+décroissant pour les échantillons et `id` croissant pour les utilisateurs. La liste admin expose
+uniquement l'identifiant, l'email, le nom et le rôle de chaque utilisateur.
 
 | Rôle | Droits |
 |---|---|
 | `TECHNICIEN` | Crée et consulte uniquement ses propres échantillons, y ajoute étapes et résultats |
 | `CHERCHEUR` | Consulte tous les échantillons et peut y ajouter des étapes et des résultats. Ne peut pas supprimer |
-| `ADMIN` | Tous les droits, dont la suppression d'échantillons et la gestion des rôles |
+| `ADMIN` | Consulte toutes les listes, accède aux échantillons, ajoute étapes et résultats, supprime les échantillons et gère les rôles |
+
+### Périmètre fonctionnel du MVP
+
+Le frontend peut inscrire et connecter les utilisateurs, créer des échantillons, consulter les
+échantillons autorisés selon le rôle, puis ajouter des étapes de procédé et des résultats de
+caractérisation. La suppression reste réservée à l'ADMIN.
+
+Ne sont pas inclus dans le MVP : la modification d'un échantillon ou de ses données, la recherche
+et les filtres, ainsi que l'envoi ou le téléchargement de fichiers. Le champ
+`cheminFichierBrut` est une simple référence textuelle ; il ne stocke ni ne transmet de fichier.
+Toute extension de ce périmètre nécessitera une évolution explicite de l'API.
 
 Le contrôle d'accès est appliqué à deux niveaux : HTTP (`SecurityConfig`) et métier (`EchantillonService`).
 Le rôle est **relu en base à chaque requête** : il n'est jamais lu dans le token, donc un changement de
@@ -281,6 +326,9 @@ rôle s'applique immédiatement, sans nouveau token.
 | 409 | Email ou référence d'échantillon déjà utilisé |
 
 Toutes les erreurs partagent le même format JSON : `timestamp`, `status`, `error`, `message`.
+Les champs stockés dans des colonnes `VARCHAR(255)` sont limités à 255 caractères et les valeurs
+fournies pour `dureeMinutes` et `pressionMbar` doivent être strictement positives ; une valeur
+invalide est rejetée avec un `400` et la clé `erreurs`.
 
 ## Tests Postman
 
@@ -390,7 +438,7 @@ Points à traiter avant une mise en production réelle :
 - Repositories Spring Data JPA
 - DTO : les entités JPA ne sont jamais exposées directement dans l'API
 - Service métier avec contrôle d'accès par rôle et propriétaire
-- Contrôleur REST `EchantillonController` (CRUD et sous-ressources étapes/résultats)
+- Contrôleur REST `EchantillonController` (création, consultation, suppression ADMIN et ajout de sous-ressources étapes/résultats)
 - Gestion d'erreurs centralisée (`GlobalExceptionHandler`), réponses JSON homogènes
 - Authentification JWT complète : inscription, connexion, filtre de vérification, endpoints protégés
 - Secrets externalisés par variables d'environnement

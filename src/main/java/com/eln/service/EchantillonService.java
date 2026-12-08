@@ -15,11 +15,12 @@ import com.eln.repository.EtapeProcedeRepository;
 import com.eln.repository.ResultatCaracterisationRepository;
 import com.eln.repository.UtilisateurRepository;
 import com.eln.security.UserPrincipal;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.List;
 import java.util.stream.Collectors;
 
 @Service
@@ -61,17 +62,13 @@ public class EchantillonService  {
     }
 
     @Transactional(readOnly = true)
-    public List<EchantillonDTO.SummaryResponse> listerTous() {
-        return echantillonRepository.findAll().stream()
-                .map(this::toSummaryResponse)
-                .collect(Collectors.toList());
+    public Page<EchantillonDTO.SummaryResponse> listerTous(Pageable pageable) {
+        return echantillonRepository.findAll(pageable).map(this::toSummaryResponse);
     }
 
     @Transactional(readOnly = true)
-    public List<EchantillonDTO.SummaryResponse> listerParProprietaire(Long proprietaireId) {
-        return echantillonRepository.findByProprietaireId(proprietaireId).stream()
-                .map(this::toSummaryResponse)
-                .collect(Collectors.toList());
+    public Page<EchantillonDTO.SummaryResponse> listerParProprietaire(Long proprietaireId, Pageable pageable) {
+        return echantillonRepository.findByProprietaireId(proprietaireId, pageable).map(this::toSummaryResponse);
     }
 
     @Transactional(readOnly = true)

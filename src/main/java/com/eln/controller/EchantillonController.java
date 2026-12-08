@@ -5,17 +5,22 @@ import com.eln.dto.EtapeProcedeDTO;
 import com.eln.dto.ResultatCaracterisationDTO;
 import com.eln.security.UserPrincipal;
 import com.eln.service.EchantillonService;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.web.PagedModel;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.net.URI;
-import java.util.List;
 
 @RestController
 @RequestMapping("/api/echantillons")
+@Tag(name = "Échantillons", description = "Gestion des échantillons, étapes de procédé et résultats de caractérisation")
 public class EchantillonController {
 
     private final EchantillonService echantillonService;
@@ -33,14 +38,17 @@ public class EchantillonController {
     }
 
     @GetMapping
-    public ResponseEntity<List<EchantillonDTO.SummaryResponse>> listerTous() {
-        return ResponseEntity.ok(echantillonService.listerTous());
+    public ResponseEntity<PagedModel<EchantillonDTO.SummaryResponse>> listerTous(
+            @PageableDefault(size = 20, sort = "dateCreation", direction = Sort.Direction.DESC) Pageable pageable) {
+        return ResponseEntity.ok(new PagedModel<>(echantillonService.listerTous(pageable)));
     }
 
     @GetMapping("/mine")
-    public ResponseEntity<List<EchantillonDTO.SummaryResponse>> mesEchantillons(
-            @AuthenticationPrincipal UserPrincipal utilisateur) {
-        return ResponseEntity.ok(echantillonService.listerParProprietaire(utilisateur.getId()));
+    public ResponseEntity<PagedModel<EchantillonDTO.SummaryResponse>> mesEchantillons(
+            @AuthenticationPrincipal UserPrincipal utilisateur,
+            @PageableDefault(size = 20, sort = "dateCreation", direction = Sort.Direction.DESC) Pageable pageable) {
+        return ResponseEntity.ok(new PagedModel<>(
+                echantillonService.listerParProprietaire(utilisateur.getId(), pageable)));
     }
 
     @GetMapping("/{id}")
