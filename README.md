@@ -424,8 +424,7 @@ Les secrets de la CI sont des valeurs factices, déclarées dans le workflow.
 Points à traiter avant une mise en production réelle :
 
 - Utiliser des secrets générés et stockés hors du dépôt (gestionnaire de secrets de l'hébergeur).
-- Démarrer avec `docker compose -f docker-compose.yml` sans charger `docker-compose.override.yml`,
-  afin qu'aucun port PostgreSQL ne soit publié sur l'hôte.
+- Retirer la publication du port `5434` de PostgreSQL dans `docker-compose.yml`.
 - Garder `spring.jpa.hibernate.ddl-auto=validate` (ou `none`). Seul Flyway modifie le schéma.
 - Base de production déjà existante (créée avant Flyway) : ajouter
   `spring.flyway.baseline-on-migrate=true` et `spring.flyway.baseline-version=1`,
@@ -451,8 +450,5 @@ Points à traiter avant une mise en production réelle :
 
 ## Prochaines étapes
 
-- Front-end (Angular ou React) consommant l'API selon le périmètre MVP ci-dessus : connexion avec
-  gestion du token, liste et détail des échantillons autorisés, création, ajout d'étapes et de résultats.
-
-L'API ne propose pas de modification d'échantillon, de suppression par le propriétaire, de
-recherche ni d'envoi de fichier. La seule suppression disponible est réservée à l'ADMIN.
+- Front-end (Angular ou React) consommant l'API : connexion avec stockage du token, liste des
+  échantillons, formulaire de création avec ajout dynamique d'étapes
