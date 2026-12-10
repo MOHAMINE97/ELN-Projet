@@ -27,6 +27,7 @@ Le modèle de données est décrit dans [MODELE_DONNEES.md](MODELE_DONNEES.md).
 
 - Java 25
 - Maven : le wrapper `mvnw` / `mvnw.cmd` fourni dans le projet suffit
+- Node.js 22.12+ et npm pour le frontend Angular
 - Docker (PostgreSQL, tests d'intégration avec Testcontainers, déploiement)
 
 ## Configuration
@@ -180,6 +181,23 @@ Flyway crée les tables au premier démarrage.
 
 > Ne pas lancer en même temps le conteneur `app` et l'application depuis l'IDE : les deux utiliseraient
 > le port 8081.
+
+## Démarrage du frontend Angular
+
+Démarrer l'API sur le port `8081`, puis dans un autre terminal :
+
+```powershell
+cd frontend
+npm install
+npm start
+```
+
+Le frontend est disponible sur `http://localhost:4200`. Son proxy de développement relaie les
+requêtes `/api` vers Spring Boot. Le premier écran permet de s'inscrire ou se connecter, puis de
+consulter les échantillons autorisés par son rôle et d'en créer. Chaque fiche affiche sa description,
+son historique de procédé et ses résultats de caractérisation; les utilisateurs autorisés peuvent
+ajouter des étapes et des mesures. Le champ de référence du fichier brut reste textuel : aucun fichier
+n'est téléversé.
 
 ## Créer un compte ADMIN
 
@@ -445,10 +463,10 @@ Points à traiter avant une mise en production réelle :
 - Migrations de base de données avec Flyway (`src/main/resources/db/migration`)
 - Tests d'intégration et unitaires, couverture JaCoCo avec seuil à 90 %
 - Collection Postman de bout en bout
+- Frontend Angular initial : authentification, liste paginée des échantillons et création
 - Dockerfile, Docker Compose et pipeline GitHub Actions
 - Collection Postman exécutée dans la CI avec Newman, avec création automatique du compte ADMIN
 
 ## Prochaines étapes
 
-- Front-end (Angular ou React) consommant l'API : connexion avec stockage du token, liste des
-  échantillons, formulaire de création avec ajout dynamique d'étapes
+- Ajouter les écrans de gestion des utilisateurs et de modification des rôles réservés à l'ADMIN

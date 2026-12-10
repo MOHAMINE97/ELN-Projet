@@ -1,0 +1,98 @@
+<main class="auth-page">
+  <section class="story-panel">
+    <a class="brand" href="/" aria-label="ELN, accueil">
+      <span class="brand-mark">e</span>
+      <span>labnote<span class="brand-dot">.</span></span>
+    </a>
+
+    <div class="story-copy">
+      <p class="eyebrow">LABORATOIRE NUMÉRIQUE</p>
+      <h1>Chaque expérience mérite une trace claire.</h1>
+      <p class="story-description">
+        Centralisez vos échantillons, documentez vos procédés et retrouvez vos résultats au même endroit.
+      </p>
+    </div>
+
+    <div class="story-footer">
+      <span class="status-dot"></span>
+      <span>Votre espace de recherche, prêt à démarrer</span>
+    </div>
+    <div class="orbit orbit-one"></div>
+    <div class="orbit orbit-two"></div>
+    <div class="orbit-core"></div>
+  </section>
+
+  <section class="form-panel">
+    <div class="mobile-brand">
+      <span class="brand-mark">e</span>
+      <span>labnote<span class="brand-dot">.</span></span>
+    </div>
+
+    <div class="auth-card">
+      <p class="eyebrow">{{ mode() === 'login' ? 'RAVI DE VOUS REVOIR' : 'REJOINDRE LE LABORATOIRE' }}</p>
+      <h2>{{ mode() === 'login' ? 'Connexion' : 'Créer un compte' }}</h2>
+      <p class="form-intro">
+        {{ mode() === 'login' ? 'Accédez à votre cahier de laboratoire.' : 'Créez votre accès au cahier de laboratoire.' }}
+      </p>
+
+      <div class="mode-switch" role="tablist" aria-label="Type d'accès">
+        <button type="button" [class.active]="mode() === 'login'" (click)="setMode('login')">Connexion</button>
+        <button type="button" [class.active]="mode() === 'register'" (click)="setMode('register')">Inscription</button>
+      </div>
+
+      @if (error()) {
+        <div class="form-error" role="alert">{{ error() }}</div>
+      }
+
+      @if (mode() === 'login') {
+        <form [formGroup]="loginForm" (ngSubmit)="submit()">
+          <label for="login-email">Adresse e-mail</label>
+          <input id="login-email" type="email" formControlName="email" placeholder="vous@laboratoire.fr" autocomplete="email">
+          @if (loginForm.controls.email.touched && loginForm.controls.email.invalid) {
+            <span class="field-error">Saisissez une adresse e-mail valide.</span>
+          }
+
+          <label for="login-password">Mot de passe</label>
+          <input id="login-password" type="password" formControlName="motDePasse" placeholder="Votre mot de passe" autocomplete="current-password">
+          @if (loginForm.controls.motDePasse.touched && loginForm.controls.motDePasse.invalid) {
+            <span class="field-error">Le mot de passe est requis.</span>
+          }
+
+          <button class="submit-button" type="submit" [disabled]="loading()">
+            {{ loading() ? 'Connexion…' : 'Se connecter' }}
+            <span aria-hidden="true">→</span>
+          </button>
+        </form>
+      } @else {
+        <form [formGroup]="registerForm" (ngSubmit)="submit()">
+          <label for="register-name">Nom complet</label>
+          <input id="register-name" type="text" formControlName="nom" placeholder="Votre nom" autocomplete="name">
+          @if (registerForm.controls.nom.touched && registerForm.controls.nom.invalid) {
+            <span class="field-error">Le nom est requis (255 caractères maximum).</span>
+          }
+
+          <label for="register-email">Adresse e-mail</label>
+          <input id="register-email" type="email" formControlName="email" placeholder="vous@laboratoire.fr" autocomplete="email">
+          @if (registerForm.controls.email.touched && registerForm.controls.email.invalid) {
+            <span class="field-error">Saisissez une adresse e-mail valide.</span>
+          }
+
+          <label for="register-password">Mot de passe</label>
+          <input id="register-password" type="password" formControlName="motDePasse" placeholder="8 caractères minimum" autocomplete="new-password">
+          @if (registerForm.controls.motDePasse.touched && registerForm.controls.motDePasse.invalid) {
+            <span class="field-error">Le mot de passe doit contenir au moins 8 caractères.</span>
+          }
+
+          <button class="submit-button" type="submit" [disabled]="loading()">
+            {{ loading() ? 'Création…' : 'Créer mon compte' }}
+            <span aria-hidden="true">→</span>
+          </button>
+        </form>
+      }
+
+      <p class="privacy-note">Accès sécurisé par authentification personnelle.</p>
+    </div>
+
+    <footer class="form-footer">ELN <span>·</span> Cahier de laboratoire électronique</footer>
+  </section>
+</main>
