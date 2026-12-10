@@ -1,0 +1,161 @@
+<div class="workspace">
+  <aside class="sidebar">
+    <a class="brand" href="/dashboard" aria-label="Labnote, tableau de bord">
+      <span class="brand-mark">e</span>
+      <span>labnote<span class="brand-dot">.</span></span>
+    </a>
+
+    <div class="workspace-label">ESPACE LABORATOIRE</div>
+    <nav aria-label="Navigation principale">
+      <a class="nav-link active" href="/dashboard">
+        <span class="nav-icon samples-icon" aria-hidden="true"></span>
+        Échantillons
+        <span class="nav-count">{{ page()?.totalElements ?? 0 }}</span>
+      </a>
+    </nav>
+
+    <div class="sidebar-bottom">
+      <div class="security-note">
+        <span class="security-indicator"></span>
+        <div><strong>Session sécurisée</strong><small>Connexion chiffrée</small></div>
+      </div>
+      <button class="logout-button" type="button" (click)="logout()">
+        <span aria-hidden="true">↗</span> Déconnexion
+      </button>
+    </div>
+  </aside>
+
+  <main class="main-content">
+    <header class="topbar">
+      <div class="breadcrumb"><span>Laboratoire</span><span class="breadcrumb-separator">/</span><strong>Échantillons</strong></div>
+      <div class="user-menu">
+        <div class="avatar">{{ user()?.nom?.slice(0, 1)?.toUpperCase() ?? 'U' }}</div>
+        <div class="user-details"><strong>{{ user()?.nom }}</strong><span>{{ roleLabel }}</span></div>
+      </div>
+    </header>
+
+    <div class="page-content">
+      <section class="page-heading">
+        <div>
+          <p class="eyebrow">CAHIER DE LABORATOIRE</p>
+          <h1>Bonjour, {{ user()?.nom?.split(' ')?.[0] }}<span>.</span></h1>
+          <p class="subtitle">Retrouvez et suivez les échantillons de votre laboratoire.</p>
+        </div>
+        <button class="primary-button" type="button" (click)="showCreateForm.set(!showCreateForm())">
+          <span aria-hidden="true">＋</span> Nouvel échantillon
+        </button>
+      </section>
+
+      <section class="metrics" aria-label="Résumé">
+        <article class="metric-card">
+          <div class="metric-label">ÉCHANTILLONS ENREGISTRÉS</div>
+          <div class="metric-value">{{ page()?.totalElements ?? '—' }}</div>
+          <div class="metric-footnote">Dans votre cahier de laboratoire</div>
+          <div class="metric-icon samples-metric" aria-hidden="true">◉</div>
+        </article>
+        <article class="metric-card">
+          <div class="metric-label">VOTRE PROFIL</div>
+          <div class="metric-value role-value">{{ roleLabel }}</div>
+          <div class="metric-footnote">Accès selon votre rôle</div>
+          <div class="metric-icon profile-metric" aria-hidden="true">◎</div>
+        </article>
+      </section>
+
+      @if (notice()) {
+        <div class="notice" role="status">{{ notice() }}</div>
+      }
+
+      @if (showCreateForm()) {
+        <section class="create-card">
+          <div class="section-title">
+            <div><p class="eyebrow">NOUVELLE ENTRÉE</p><h2>Enregistrer un échantillon</h2></div>
+            <button type="button" class="close-button" aria-label="Fermer" (click)="showCreateForm.set(false)">×</button>
+          </div>
+          <form [formGroup]="sampleForm" (ngSubmit)="submitSample()">
+            <div class="form-grid">
+              <div class="form-field">
+                <label for="reference">Référence <span>*</span></label>
+                <input id="reference" type="text" formControlName="reference" placeholder="Ex. SIC-2026-001">
+                @if (sampleForm.controls.reference.touched && sampleForm.controls.reference.invalid) {
+                  <small>La référence est obligatoire (255 caractères maximum).</small>
+                }
+              </div>
+              <div class="form-field">
+                <label for="material">Matériau <span>*</span></label>
+                <input id="material" type="text" formControlName="materiau" placeholder="Ex. Carbure de silicium">
+                @if (sampleForm.controls.materiau.touched && sampleForm.controls.materiau.invalid) {
+                  <small>Le matériau est obligatoire (255 caractères maximum).</small>
+                }
+              </div>
+              <div class="form-field full-width">
+                <label for="description">Description <span class="optional">(facultatif)</span></label>
+                <textarea id="description" rows="3" formControlName="description" placeholder="Contexte ou notes de préparation…"></textarea>
+              </div>
+            </div>
+            <div class="form-actions">
+              <button type="button" class="secondary-button" (click)="showCreateForm.set(false)">Annuler</button>
+              <button type="submit" class="primary-button" [disabled]="creating()">
+                {{ creating() ? 'Enregistrement…' : 'Enregistrer l’échantillon' }}
+              </button>
+            </div>
+          </form>
+        </section>
+      }
+
+      @if (error()) {
+        <div class="error-banner" role="alert">
+          <span>{{ error() }}</span>
+        </div>
+      }
+
+      <section class="samples-card">
+        <div class="table-heading">
+          <div><h2>{{ listLabel }}</h2><p>Le suivi de vos expériences, au même endroit.</p></div>
+          <button class="refresh-button" type="button" aria-label="Actualiser les échantillons" (click)="loadSamples()">↻</button>
+        </div>
+
+        @if (loading()) {
+          <div class="loading-state"><span class="spinner"></span>Chargement des échantillons…</div>
+        } @else if (samples().length === 0) {
+          <div class="empty-state">
+            <div class="empty-icon" aria-hidden="true">◉</div>
+            <h3>Aucun échantillon pour le moment</h3>
+            <p>Commencez votre cahier en ajoutant votre premier échantillon.</p>
+            <button class="secondary-button" type="button" (click)="showCreateForm.set(true)">Ajouter un échantillon</button>
+          </div>
+        } @else {
+          <div class="table-scroll">
+            <table>
+              <thead>
+                <tr><th>RÉFÉRENCE</th><th>MATÉRIAU</th><th>PROPRIÉTAIRE</th><th>DATE DE CRÉATION</th></tr>
+              </thead>
+              <tbody>
+                @for (sample of samples(); track sample.id) {
+                  <tr>
+                    <td><span class="reference-mark"></span><a class="sample-link" [routerLink]="['/samples', sample.id]"><strong>{{ sample.reference }}</strong></a></td>
+                    <td>{{ sample.materiau }}</td>
+                    <td><span class="owner-avatar">{{ sample.proprietaireNom.slice(0, 1).toUpperCase() }}</span>{{ sample.proprietaireNom }}</td>
+                    <td>{{ sample.dateCreation | date:'d MMM y, HH:mm' }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+
+          <footer class="pagination">
+            <span>
+              Affichage de {{ page()!.number * page()!.size + 1 }}–{{ page()!.number * page()!.size + samples().length }}
+              sur {{ page()!.totalElements }} échantillons
+            </span>
+            <div class="page-controls">
+              <button type="button" [disabled]="page()!.number === 0" (click)="changePage(-1)">Précédent</button>
+              <span>Page {{ page()!.number + 1 }} / {{ page()!.totalPages }}</span>
+              <button type="button" [disabled]="page()!.number + 1 >= page()!.totalPages" (click)="changePage(1)">Suivant</button>
+            </div>
+          </footer>
+        }
+      </section>
+      <footer class="workspace-footer">ELN <span>·</span> Cahier de laboratoire électronique <span class="footer-version">Espace de travail sécurisé</span></footer>
+    </div>
+  </main>
+</div>

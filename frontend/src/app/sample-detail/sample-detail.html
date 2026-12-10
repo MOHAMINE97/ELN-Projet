@@ -1,0 +1,239 @@
+<div class="workspace">
+  <aside class="sidebar">
+    <a class="brand" routerLink="/dashboard" aria-label="Labnote, tableau de bord">
+      <span class="brand-mark">e</span>
+      <span>labnote<span class="brand-dot">.</span></span>
+    </a>
+    <div class="workspace-label">ESPACE LABORATOIRE</div>
+    <nav aria-label="Navigation principale">
+      <a class="nav-link active" routerLink="/dashboard">
+        <span class="nav-icon samples-icon" aria-hidden="true"></span>
+        Échantillons
+      </a>
+    </nav>
+    <div class="sidebar-bottom">
+      <div class="security-note">
+        <span class="security-indicator"></span>
+        <div><strong>Session sécurisée</strong><small>Connexion chiffrée</small></div>
+      </div>
+      <button class="logout-button" type="button" (click)="logout()">
+        <span aria-hidden="true">↗</span> Déconnexion
+      </button>
+    </div>
+  </aside>
+
+  <main class="main-content">
+    <header class="topbar">
+      <div class="breadcrumb">
+        <a routerLink="/dashboard">Échantillons</a>
+        <span class="breadcrumb-separator">/</span>
+        <strong>{{ sample()?.reference ?? 'Détail' }}</strong>
+      </div>
+      <div class="user-menu">
+        <div class="avatar">{{ user()?.nom?.slice(0, 1)?.toUpperCase() ?? 'U' }}</div>
+        <div class="user-details"><strong>{{ user()?.nom }}</strong><span>{{ roleLabel }}</span></div>
+      </div>
+    </header>
+
+    <div class="page-content">
+      <a class="back-link" routerLink="/dashboard"><span aria-hidden="true">←</span> Retour aux échantillons</a>
+
+      @if (notice()) {
+        <div class="notice" role="status">{{ notice() }}</div>
+      }
+
+      @if (error()) {
+        <div class="error-banner" role="alert">
+          <span>{{ error() }}</span>
+          @if (!loading()) {
+            <button type="button" (click)="loadSample()">Réessayer</button>
+          }
+        </div>
+      }
+
+      @if (loading()) {
+        <div class="loading-state"><span class="spinner"></span>Chargement de l’échantillon…</div>
+      } @else if (sample(); as currentSample) {
+        <section class="sample-heading">
+          <div class="sample-title">
+            <span class="sample-emblem" aria-hidden="true">◉</span>
+            <div>
+              <p class="eyebrow">FICHE ÉCHANTILLON</p>
+              <h1>{{ currentSample.reference }}</h1>
+              <p class="sample-subtitle">{{ currentSample.materiau }}</p>
+            </div>
+          </div>
+          <div class="sample-meta">
+            <span class="meta-label">PROPRIÉTAIRE</span>
+            <strong><span class="owner-avatar">{{ currentSample.proprietaireNom.slice(0, 1).toUpperCase() }}</span>{{ currentSample.proprietaireNom }}</strong>
+            <small>Créé le {{ currentSample.dateCreation | date:'d MMMM y, HH:mm' }}</small>
+          </div>
+        </section>
+
+        <section class="description-card">
+          <div class="card-eyebrow">DESCRIPTION</div>
+          <p>{{ currentSample.description || 'Aucune description renseignée pour cet échantillon.' }}</p>
+        </section>
+
+        <section class="history-section">
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">HISTORIQUE EXPÉRIMENTAL</p>
+              <h2>Étapes de procédé <span class="count">{{ currentSample.etapes.length }}</span></h2>
+            </div>
+            <button class="primary-button" type="button" (click)="showStepForm.set(!showStepForm())">
+              <span aria-hidden="true">＋</span> Ajouter une étape
+            </button>
+          </div>
+
+          @if (showStepForm()) {
+            <form class="entry-form" [formGroup]="stepForm" (ngSubmit)="submitStep()">
+              <div class="form-title"><h3>Nouvelle étape</h3><button type="button" class="close-button" aria-label="Fermer" (click)="showStepForm.set(false)">×</button></div>
+              <div class="form-grid">
+                <div class="form-field">
+                  <label for="step-type">Type d’étape <span>*</span></label>
+                  <select id="step-type" formControlName="type">
+                    @for (type of stepTypes; track type.value) { <option [value]="type.value">{{ type.label }}</option> }
+                  </select>
+                </div>
+                <div class="form-field">
+                  <label for="step-date">Date d’exécution <span>*</span></label>
+                  <input id="step-date" type="datetime-local" formControlName="dateExecution">
+                </div>
+                <div class="form-field">
+                  <label for="step-temperature">Température (°C)</label>
+                  <input id="step-temperature" type="text" inputmode="decimal" formControlName="temperatureCelsius" placeholder="Ex. 250">
+                  @if (stepForm.controls.temperatureCelsius.touched && stepForm.controls.temperatureCelsius.invalid) { <small>Entrez une valeur numérique.</small> }
+                </div>
+                <div class="form-field">
+                  <label for="step-duration">Durée (minutes)</label>
+                  <input id="step-duration" type="text" inputmode="decimal" formControlName="dureeMinutes" placeholder="Ex. 30">
+                  @if (stepForm.controls.dureeMinutes.touched && stepForm.controls.dureeMinutes.invalid) { <small>La durée doit être un nombre positif.</small> }
+                </div>
+                <div class="form-field">
+                  <label for="step-pressure">Pression (mbar)</label>
+                  <input id="step-pressure" type="text" inputmode="decimal" formControlName="pressionMbar" placeholder="Ex. 0,05">
+                  @if (stepForm.controls.pressionMbar.touched && stepForm.controls.pressionMbar.invalid) { <small>La pression doit être un nombre positif.</small> }
+                </div>
+                <div class="form-field">
+                  <label for="step-power">Puissance plasma (W)</label>
+                  <input id="step-power" type="text" inputmode="decimal" formControlName="puissancePlasmaWatts" placeholder="Ex. 150">
+                  @if (stepForm.controls.puissancePlasmaWatts.touched && stepForm.controls.puissancePlasmaWatts.invalid) { <small>Entrez une valeur numérique.</small> }
+                </div>
+                <div class="form-field full-width">
+                  <label for="step-parameters">Paramètres complémentaires (JSON)</label>
+                  <textarea id="step-parameters" rows="2" formControlName="parametresComplementairesJson" placeholder='Ex. {"gaz":"argon"}'></textarea>
+                  @if (stepForm.controls.parametresComplementairesJson.touched && stepForm.controls.parametresComplementairesJson.invalid) { <small class="field-error">Saisissez un JSON valide.</small> }
+                </div>
+                <div class="form-field full-width">
+                  <label for="step-notes">Notes</label>
+                  <textarea id="step-notes" rows="2" formControlName="notes" placeholder="Observations pendant le procédé…"></textarea>
+                </div>
+              </div>
+              <div class="form-actions">
+                <button type="button" class="secondary-button" (click)="showStepForm.set(false)">Annuler</button>
+                <button type="submit" class="primary-button" [disabled]="savingStep()">{{ savingStep() ? 'Enregistrement…' : 'Enregistrer l’étape' }}</button>
+              </div>
+            </form>
+          }
+
+          @if (currentSample.etapes.length === 0) {
+            <div class="empty-card"><span class="empty-icon" aria-hidden="true">↗</span><div><h3>Aucune étape enregistrée</h3><p>Ajoutez la première étape de procédé à cet échantillon.</p></div></div>
+          } @else {
+            <div class="history-list">
+              @for (step of currentSample.etapes; track step.id) {
+                <article class="history-card">
+                  <div class="timeline-marker"><span></span></div>
+                  <div class="entry-content">
+                    <div class="entry-topline"><span class="entry-type">{{ formatStepType(step.type) }}</span><time>{{ step.dateExecution | date:'d MMM y, HH:mm' }}</time></div>
+                    <div class="measurements">
+                      @if (step.temperatureCelsius !== null) { <span><strong>{{ step.temperatureCelsius }} °C</strong><small>Température</small></span> }
+                      @if (step.dureeMinutes !== null) { <span><strong>{{ step.dureeMinutes }} min</strong><small>Durée</small></span> }
+                      @if (step.pressionMbar !== null) { <span><strong>{{ step.pressionMbar }} mbar</strong><small>Pression</small></span> }
+                      @if (step.puissancePlasmaWatts !== null) { <span><strong>{{ step.puissancePlasmaWatts }} W</strong><small>Puissance plasma</small></span> }
+                    </div>
+                    @if (step.parametresComplementairesJson) { <pre class="parameters">{{ step.parametresComplementairesJson }}</pre> }
+                    @if (step.notes) { <p class="entry-notes">{{ step.notes }}</p> }
+                  </div>
+                </article>
+              }
+            </div>
+          }
+        </section>
+
+        <section class="history-section results-section">
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">ANALYSES & MESURES</p>
+              <h2>Résultats de caractérisation <span class="count">{{ currentSample.resultats.length }}</span></h2>
+            </div>
+            <button class="primary-button" type="button" (click)="showResultForm.set(!showResultForm())">
+              <span aria-hidden="true">＋</span> Ajouter un résultat
+            </button>
+          </div>
+
+          @if (showResultForm()) {
+            <form class="entry-form" [formGroup]="resultForm" (ngSubmit)="submitResult()">
+              <div class="form-title"><h3>Nouvelle mesure</h3><button type="button" class="close-button" aria-label="Fermer" (click)="showResultForm.set(false)">×</button></div>
+              <div class="form-grid">
+                <div class="form-field">
+                  <label for="result-type">Type de mesure <span>*</span></label>
+                  <select id="result-type" formControlName="type">
+                    @for (type of resultTypes; track type.value) { <option [value]="type.value">{{ type.label }}</option> }
+                  </select>
+                </div>
+                <div class="form-field">
+                  <label for="result-date">Date de mesure <span>*</span></label>
+                  <input id="result-date" type="datetime-local" formControlName="dateMesure">
+                </div>
+                <div class="form-field">
+                  <label for="result-value">Valeur</label>
+                  <input id="result-value" type="text" inputmode="decimal" formControlName="valeur" placeholder="Ex. 250,5">
+                  @if (resultForm.controls.valeur.touched && resultForm.controls.valeur.invalid) { <small>Entrez une valeur numérique.</small> }
+                </div>
+                <div class="form-field">
+                  <label for="result-unit">Unité</label>
+                  <input id="result-unit" type="text" formControlName="unite" maxlength="255" placeholder="Ex. nm">
+                </div>
+                <div class="form-field full-width">
+                  <label for="result-file-path">Référence du fichier brut <span class="optional">(facultatif)</span></label>
+                  <input id="result-file-path" type="text" formControlName="cheminFichierBrut" maxlength="255" placeholder="Chemin ou référence textuelle (aucun fichier n’est téléversé)">
+                </div>
+                <div class="form-field full-width">
+                  <label for="result-notes">Notes</label>
+                  <textarea id="result-notes" rows="2" formControlName="notes" placeholder="Conditions de mesure, observations…"></textarea>
+                </div>
+              </div>
+              <div class="form-actions">
+                <button type="button" class="secondary-button" (click)="showResultForm.set(false)">Annuler</button>
+                <button type="submit" class="primary-button" [disabled]="savingResult()">{{ savingResult() ? 'Enregistrement…' : 'Enregistrer le résultat' }}</button>
+              </div>
+            </form>
+          }
+
+          @if (currentSample.resultats.length === 0) {
+            <div class="empty-card"><span class="empty-icon result-icon" aria-hidden="true">⌁</span><div><h3>Aucun résultat enregistré</h3><p>Les résultats de caractérisation apparaîtront ici.</p></div></div>
+          } @else {
+            <div class="results-grid">
+              @for (result of currentSample.resultats; track result.id) {
+                <article class="result-card">
+                  <div class="result-card-top"><span class="result-icon" aria-hidden="true">⌁</span><time>{{ result.dateMesure | date:'d MMM y, HH:mm' }}</time></div>
+                  <p class="result-type">{{ formatResultType(result.type) }}</p>
+                  @if (result.valeur !== null) {
+                    <div class="result-value">{{ result.valeur }} <span>{{ result.unite }}</span></div>
+                  } @else {
+                    <div class="result-value no-value">Valeur non renseignée</div>
+                  }
+                  @if (result.cheminFichierBrut) { <p class="file-reference">Fichier : {{ result.cheminFichierBrut }}</p> }
+                  @if (result.notes) { <p class="entry-notes">{{ result.notes }}</p> }
+                </article>
+              }
+            </div>
+          }
+        </section>
+
+        <footer class="workspace-footer">ELN <span>·</span> Cahier de laboratoire électronique <span class="footer-version">Espace de travail sécurisé</span></footer>
+      }
+    </div>
+  </main>
+</div>
