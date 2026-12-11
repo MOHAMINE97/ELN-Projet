@@ -12,6 +12,12 @@
         Échantillons
         <span class="nav-count">{{ page()?.totalElements ?? 0 }}</span>
       </a>
+      @if (user()?.role === 'ADMIN') {
+        <a class="nav-link" routerLink="/admin/users">
+          <span class="nav-icon users-icon" aria-hidden="true"></span>
+          Utilisateurs
+        </a>
+      }
     </nav>
 
     <div class="sidebar-bottom">
