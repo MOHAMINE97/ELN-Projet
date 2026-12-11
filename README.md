@@ -197,7 +197,8 @@ requêtes `/api` vers Spring Boot. Le premier écran permet de s'inscrire ou se 
 consulter les échantillons autorisés par son rôle et d'en créer. Chaque fiche affiche sa description,
 son historique de procédé et ses résultats de caractérisation; les utilisateurs autorisés peuvent
 ajouter des étapes et des mesures. Le champ de référence du fichier brut reste textuel : aucun fichier
-n'est téléversé.
+n'est téléversé. Les administrateurs disposent d'un écran protégé pour lister les comptes et modifier
+les rôles; le backend vérifie également les autorisations sur chaque requête.
 
 ## Créer un compte ADMIN
 
@@ -469,4 +470,4 @@ Points à traiter avant une mise en production réelle :
 
 ## Prochaines étapes
 
-- Ajouter les écrans de gestion des utilisateurs et de modification des rôles réservés à l'ADMIN
+- Améliorer le parcours frontend à partir des retours d'utilisation

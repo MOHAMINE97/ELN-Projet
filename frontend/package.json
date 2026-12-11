@@ -44,6 +44,7 @@
     "vitest": "^4.0.8"
   },
   "overrides": {
+    "beasties": "^0.5.7",
     "glob": "^14.0.8",
     "minimatch": "^11.0.11",
     "tar": "^8.1.5"

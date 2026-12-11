@@ -10,6 +10,12 @@
         <span class="nav-icon samples-icon" aria-hidden="true"></span>
         Échantillons
       </a>
+      @if (user()?.role === 'ADMIN') {
+        <a class="nav-link" routerLink="/admin/users">
+          <span class="nav-icon users-icon" aria-hidden="true"></span>
+          Utilisateurs
+        </a>
+      }
     </nav>
     <div class="sidebar-bottom">
       <div class="security-note">
