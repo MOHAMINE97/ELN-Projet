@@ -105,6 +105,25 @@
   top: 8px;
 }
 
+.users-icon::before,
+.users-icon::after {
+  position: absolute;
+  top: 3px;
+  width: 5px;
+  height: 5px;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  content: '';
+}
+
+.users-icon::before {
+  left: 2px;
+}
+
+.users-icon::after {
+  right: 2px;
+}
+
 .nav-count {
   margin-left: auto;
   color: #789085;

@@ -1,0 +1,140 @@
+<div class="workspace">
+  <aside class="sidebar">
+    <a class="brand" routerLink="/dashboard" aria-label="Labnote, tableau de bord">
+      <span class="brand-mark">e</span>
+      <span>labnote<span class="brand-dot">.</span></span>
+    </a>
+    <div class="workspace-label">ESPACE LABORATOIRE</div>
+    <nav aria-label="Navigation principale">
+      <a class="nav-link" routerLink="/dashboard">
+        <span class="nav-icon samples-icon" aria-hidden="true"></span>
+        Échantillons
+      </a>
+      <a class="nav-link active" routerLink="/admin/users" aria-current="page">
+        <span class="nav-icon users-icon" aria-hidden="true"></span>
+        Utilisateurs
+      </a>
+    </nav>
+    <div class="sidebar-bottom">
+      <div class="security-note">
+        <span class="security-indicator"></span>
+        <div><strong>Session sécurisée</strong><small>Accès administrateur</small></div>
+      </div>
+      <button class="logout-button" type="button" (click)="logout()">
+        <span aria-hidden="true">↗</span> Déconnexion
+      </button>
+    </div>
+  </aside>
+
+  <main class="main-content">
+    <header class="topbar">
+      <div class="breadcrumb">
+        <span>Administration</span>
+        <span class="breadcrumb-separator">/</span>
+        <strong>Utilisateurs</strong>
+      </div>
+      <div class="user-menu">
+        <div class="avatar">{{ user()?.nom?.slice(0, 1)?.toUpperCase() ?? 'A' }}</div>
+        <div class="user-details"><strong>{{ user()?.nom }}</strong><span>Administrateur</span></div>
+      </div>
+    </header>
+
+    <div class="page-content">
+      <section class="page-heading">
+        <div>
+          <p class="eyebrow">PARAMÈTRES DU LABORATOIRE</p>
+          <h1>Gestion des utilisateurs<span>.</span></h1>
+          <p class="subtitle">Consultez les comptes et gérez leurs autorisations.</p>
+        </div>
+      </section>
+
+      @if (notice()) {
+        <div class="notice" role="status">{{ notice() }}</div>
+      }
+
+      @if (error()) {
+        <div class="error-banner" role="alert">
+          <span>{{ error() }}</span>
+          @if (!loading()) {
+            <button type="button" (click)="loadUsers(page()?.number ?? 0)">Réessayer</button>
+          }
+        </div>
+      }
+
+      <section class="users-card">
+        <div class="table-heading">
+          <div>
+            <h2>Comptes du laboratoire</h2>
+            <p>Les changements de rôle s’appliquent immédiatement aux accès API.</p>
+          </div>
+          <button class="refresh-button" type="button" aria-label="Actualiser les utilisateurs" (click)="loadUsers(page()?.number ?? 0)">↻</button>
+        </div>
+
+        @if (loading()) {
+          <div class="loading-state"><span class="spinner"></span>Chargement des utilisateurs…</div>
+        } @else if (users().length === 0) {
+          <div class="empty-state">
+            <span class="empty-icon" aria-hidden="true">◎</span>
+            <h3>Aucun utilisateur trouvé</h3>
+            <p>Les comptes disponibles apparaîtront ici.</p>
+          </div>
+        } @else {
+          <div class="table-scroll">
+            <table>
+              <thead>
+                <tr><th>UTILISATEUR</th><th>ADRESSE E-MAIL</th><th>RÔLE</th><th>GESTION</th></tr>
+              </thead>
+              <tbody>
+                @for (account of users(); track account.id) {
+                  <tr>
+                    <td>
+                      <span class="person">
+                        <span class="person-avatar">{{ account.nom.slice(0, 1).toUpperCase() }}</span>
+                        <span><strong>{{ account.nom }}</strong><small>ID #{{ account.id }}</small></span>
+                      </span>
+                    </td>
+                    <td>{{ account.email }}</td>
+                    <td><span class="role-badge" [class.admin-role]="account.role === 'ADMIN'">{{ roleLabel(account.role) }}</span></td>
+                    <td>
+                      @if (account.id === user()?.userId) {
+                        <span class="self-note">Votre compte</span>
+                      } @else {
+                        <select
+                          [value]="account.role"
+                          [disabled]="savingUserIds().has(account.id)"
+                          [attr.aria-label]="'Modifier le rôle de ' + account.nom"
+                          (change)="changeRole(account, $event)">
+                          @for (role of roles; track role.value) {
+                            <option [value]="role.value">{{ role.label }}</option>
+                          }
+                        </select>
+                        @if (savingUserIds().has(account.id)) {
+                          <span class="saving-label">Enregistrement…</span>
+                        }
+                      }
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+
+          <footer class="pagination">
+            <span>
+              Affichage de {{ page()!.number * page()!.size + 1 }}–{{ page()!.number * page()!.size + users().length }}
+              sur {{ page()!.totalElements }} utilisateurs
+            </span>
+            <div class="page-controls">
+              <button type="button" [disabled]="page()!.number === 0 || loading()" (click)="changePage(-1)">Précédent</button>
+              <span>Page {{ page()!.number + 1 }} / {{ page()!.totalPages || 1 }}</span>
+              <button type="button" [disabled]="page()!.number + 1 >= page()!.totalPages || loading()" (click)="changePage(1)">Suivant</button>
+            </div>
+          </footer>
+        }
+      </section>
+
+      <p class="admin-note"><strong>Note de sécurité</strong> Les techniciens peuvent gérer leurs propres échantillons. Les rôles Chercheur et Administrateur donnent accès aux ressources partagées selon les droits de l’API.</p>
+      <footer class="workspace-footer">ELN <span>·</span> Cahier de laboratoire électronique <span class="footer-version">Administration sécurisée</span></footer>
+    </div>
+  </main>
+</div>

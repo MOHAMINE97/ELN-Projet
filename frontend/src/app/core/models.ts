@@ -7,6 +7,13 @@ export interface User {
   role: UserRole;
 }
 
+export interface AdminUser {
+  id: number;
+  email: string;
+  nom: string;
+  role: UserRole;
+}
+
 export interface AuthResponse extends User {
   token: string;
   expiresAt: string;

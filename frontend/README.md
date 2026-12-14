@@ -22,10 +22,12 @@ requêtes `/api` vers l'API locale via `proxy.conf.json`.
 - Liste paginée des échantillons autorisés selon le rôle.
 - Création d'un échantillon.
 - Fiche détaillée avec historique, ajout d'étapes et de résultats de caractérisation.
+- Gestion ADMIN : liste paginée des utilisateurs et modification de leurs rôles.
 
 Le token est conservé dans le stockage local du navigateur pour restaurer la session après
-rechargement. Le champ de référence de fichier reste textuel : l'API ne téléverse pas de fichiers.
-La gestion des utilisateurs réservée à l'ADMIN sera ajoutée ensuite.
+rechargement. L'écran admin est protégé par le rôle `ADMIN`, et l'API vérifie aussi le rôle sur
+chaque requête. Le compte connecté ne peut pas modifier son propre rôle depuis l'écran.
+Le champ de référence de fichier reste textuel : l'API ne téléverse pas de fichiers.
 
 ```powershell
 npm run build
